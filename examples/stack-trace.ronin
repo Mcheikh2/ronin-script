@@ -1,0 +1,16 @@
+// A run-time error inside a call chain: the message
+// names the operation, the frame points at it, and the
+// trace lists every caller.
+use print
+
+fn label(unit) {
+  return unit.name + ": " + unit.hp
+}
+
+fn roster(units) {
+  let lines = []
+  for u in units { push(lines, label(u)) }
+  return lines
+}
+
+print(roster([{name: "Ayame", hp: 32}]))

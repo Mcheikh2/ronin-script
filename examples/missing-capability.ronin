@@ -1,0 +1,8 @@
+// A capability that was not granted. A script reaches
+// the host only through names it declares with `use`,
+// and only if the host grants them. This one asks for
+// read_file, which the workbench does not grant, so it
+// is refused before it runs.
+use print, read_file
+
+print(read_file("save.dat"))

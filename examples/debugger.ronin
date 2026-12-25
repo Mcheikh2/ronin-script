@@ -1,0 +1,14 @@
+// The debugger. A breakpoint is set on line 10: press
+// Run and the program stops there, with the locals of
+// every frame listed. Then step into, over or out.
+use print
+
+fn fact(n) {
+  if n <= 1 {
+    return 1
+  }
+  let rest = fact(n - 1)
+  return n * rest
+}
+
+print("5! =", fact(5))

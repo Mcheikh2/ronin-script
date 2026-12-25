@@ -1,0 +1,34 @@
+// An agent's turn. The host lends two capabilities,
+// sense() and act(direction), over a 9 x 9 mock grid
+// world made for this example (it is not a game).
+use sense, act, print
+
+let visits = {}
+
+fn key(x, y) { return str(x) + "," + str(y) }
+
+fn choose(view) {
+  let best = nil
+  let bestScore = -1000
+  for d in ["north", "east", "south", "west"] {
+    let cell = view[d]
+    if cell.wall { continue }
+    let score = 0 - get(visits, key(cell.x, cell.y), 0)
+    if cell.food { score += 10 }
+    if score > bestScore {
+      bestScore = score
+      best = d
+    }
+  }
+  return best
+}
+
+for turn in 0..60 {
+  let view = sense()
+  let here = key(view.x, view.y)
+  visits[here] = get(visits, here, 0) + 1
+  let move = choose(view)
+  if move == nil { break }
+  act(move)
+}
+print("food eaten:", sense().eaten, "in 60 turns")

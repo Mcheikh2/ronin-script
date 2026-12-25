@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ronin Script · The Workbench</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="running-head">
+  <span>Ronin Script</span>
+  <span class="rh-centre">A small scripting language that is safe to embed</span>
+  <span>Chapter 3 &middot; The Workbench</span>
+</header>
+
+<main class="spread">
+  <section class="page page-left" aria-label="Script">
+    <h1 class="chapter"><span class="chapter-num">3</span> The Workbench</h1>
+    <p class="lede">Write a script, run it, and step through it. It runs in a virtual machine that can spend only the
+      fuel and memory it is given, and can reach this page only through the capabilities granted on the right.</p>
+
+    <nav class="contents" aria-label="Examples">
+      <h2 class="caps-head">Examples</h2>
+      <ol id="examples"></ol>
+    </nav>
+
+    <figure class="listing">
+      <figcaption>
+        <span class="listing-label">Listing <span id="listing-num">3.1</span></span>
+        <span id="file-name" class="file-name">hello.ronin</span>
+        <span id="cursor-pos" class="cursor-pos"></span>
+      </figcaption>
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter" role="group" aria-label="Line numbers. Select one to set or clear a breakpoint."></div>
+        <div class="code">
+          <pre class="hl" id="hl" aria-hidden="true"></pre>
+          <textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Script source"></textarea>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section class="page page-right" aria-label="Run">
+    <div class="controls" role="toolbar" aria-label="Run and debug">
+      <button id="run" class="primary" type="button">Run</button>
+      <button id="step-into" type="button">Step into</button>
+      <button id="step-over" type="button">Step over</button>
+      <button id="step-out" type="button">Step out</button>
+      <button id="stop" type="button">Stop</button>
+    </div>
+    <p id="status" class="status" role="status">Loading&hellip;</p>
+
+    <div class="settings">
+      <label class="setting"><span class="caps-head">Fuel, units</span>
+        <select id="fuel">
+          <option value="10000">10,000</option>
+          <option value="100000">100,000</option>
+          <option value="1000000" selected>1,000,000</option>
+          <option value="10000000">10,000,000</option>
+        </select>
+      </label>
+      <label class="setting"><span class="caps-head">Memory</span>
+        <select id="memory">
+          <option value="65536">64 KiB</option>
+          <option value="262144">256 KiB</option>
+          <option value="1048576" selected>1 MiB</option>
+          <option value="8388608">8 MiB</option>
+        </select>
+      </label>
+      <label class="setting"><span class="caps-head">Costs</span>
+        <select id="model">
+          <option value="weighted" selected>weighted</option>
+          <option value="flat">flat</option>
+        </select>
+      </label>
+      <label class="setting"><span class="caps-head">Seed</span>
+        <input id="seed" type="number" min="0" max="4294967295" step="1" value="1">
+      </label>
+      <fieldset class="grants">
+        <legend class="caps-head">Capabilities granted</legend>
+        <label><input type="checkbox" id="grant-print" checked> <code>print</code></label>
+        <label><input type="checkbox" id="grant-sense" checked> <code>sense</code></label>
+        <label><input type="checkbox" id="grant-act" checked> <code>act</code></label>
+      </fieldset>
+    </div>
+
+    <div class="meters">
+      <div class="meter">
+        <span class="caps-head">Fuel used</span>
+        <div class="bar" id="fuel-bar" role="meter" aria-label="Fuel used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+        <span class="meter-text" id="fuel-text">&ndash;</span>
+      </div>
+      <div class="meter">
+        <span class="caps-head">Memory</span>
+        <div class="bar" id="mem-bar" role="meter" aria-label="Memory held" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+        <span class="meter-text" id="mem-text">&ndash;</span>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" type="button" id="tab-output" aria-selected="true" aria-controls="panel-output">Output</button>
+      <button role="tab" type="button" id="tab-frames" aria-selected="false" aria-controls="panel-frames">Frames</button>
+      <button role="tab" type="button" id="tab-bytecode" aria-selected="false" aria-controls="panel-bytecode">Bytecode</button>
+    </div>
+    <div class="panel" id="panel-output" role="tabpanel" aria-labelledby="tab-output">
+      <div id="output" class="output"></div>
+      <figure id="world-fig" class="world-fig" hidden>
+        <div id="world" class="world" aria-label="The mock world"></div>
+        <figcaption><span class="fig-label">Fig. 3.1</span> The mock world as the run left it: the agent in blue,
+          food still uncollected as dots, its path as faint marks. A stand-in written for this workbench, not a game.</figcaption>
+      </figure>
+    </div>
+    <div class="panel" id="panel-frames" role="tabpanel" aria-labelledby="tab-frames" hidden></div>
+    <div class="panel" id="panel-bytecode" role="tabpanel" aria-labelledby="tab-bytecode" hidden>
+      <div id="bytecode" class="bytecode"></div>
+    </div>
+  </section>
+
+  <aside class="margin" aria-label="Margin notes">
+    <p class="note"><span class="note-head">Fuel.</span> Every instruction is paid for before it runs, and work
+      that grows with its data (long strings, big lists, copies to the host) is paid for by size. A script that
+      runs out stops between two instructions and resumes exactly there when given more.</p>
+    <p class="note"><span class="note-head">Memory.</span> Strings, lists, maps and closures have fixed sizes in
+      a model. Near the limit the machine walks what the script can still reach; garbage and cycles do not count.</p>
+    <p class="note"><span class="note-head">Capabilities.</span> A script reaches the host only through names it
+      declares with <code>use</code> and the host grants. Values cross as copies; functions never do.</p>
+    <p class="note"><span class="note-head">Debugger.</span> Select a line number to set a breakpoint. Stepping
+      stops at statements; the markers it uses cost no fuel, so a debug run spends what a plain run spends.</p>
+    <p class="note"><span class="note-head">Determinism.</span> <code>rand()</code> follows the seed, maps keep
+      insertion order, and there is no clock. The same script and seed give the same output and the same fuel.</p>
+  </aside>
+</main>
+
+<section class="appendix" aria-label="Measured results">
+  <h2 class="chapter appendix-head"><span class="chapter-num">A</span> Measured results</h2>
+  <p class="lede" id="appendix-lede">Charts drawn from <code>results/results.json</code>, written by
+    <code>npm run experiments</code>. Methods, seeds and every figure are in <code>docs/RESULTS.md</code>.</p>
+  <div class="charts">
+    <figure class="chart chart-tall">
+      <img src="charts/fuel-time.svg" alt="Nanoseconds per fuel unit for each benchmark and adversarial program, under the flat and the weighted cost model, on a log scale." width="760" height="728">
+      <figcaption><span class="fig-label">Fig. A.1</span> With one unit per instruction, one program can take thousands of times longer per unit than another; weighted costs keep them close.</figcaption>
+    </figure>
+    <figure class="chart">
+      <img src="charts/speedup.svg" alt="Speed-up of the bytecode VM over the tree-walking interpreter for nine benchmark programs." width="760" height="448">
+      <figcaption><span class="fig-label">Fig. A.2</span> The bytecode machine against a tree-walking interpreter of the same syntax tree.</figcaption>
+    </figure>
+    <figure class="chart">
+      <img src="charts/memory.svg" alt="Bytes per value in the memory model against bytes per value on the V8 heap, for nine kinds of value." width="760" height="542">
+      <figcaption><span class="fig-label">Fig. A.3</span> What the memory limit counts, against what V8 actually holds.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<footer class="folio"><span id="folio-note"></span><span class="folio-num">&mdash; 3 &mdash;</span></footer>
+</body>
+</html>

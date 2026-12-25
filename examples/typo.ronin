@@ -1,0 +1,12 @@
+// A typo. Errors point at the exact characters and
+// suggest the name you meant.
+use print
+
+let health = 100
+let armour = 12
+
+fn damage(hit) {
+  return max(0, hit - armour)
+}
+
+print(helth - damage(30))

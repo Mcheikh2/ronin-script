@@ -1,0 +1,7 @@
+// A runaway loop. The fuel budget stops it between
+// two instructions; nothing else would. Resume gives
+// it more fuel and it carries on where it stopped.
+let n = 0
+while true {
+  n += 1
+}

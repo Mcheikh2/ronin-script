@@ -1,0 +1,10 @@
+// A memory bomb: a string that doubles on every pass.
+// The memory limit stops it with an error that points
+// at the line that crossed the limit.
+use print
+
+let s = "ronin "
+for pass in 0..40 {
+  s = s + s
+  print("pass", pass, "length", len(s))
+}

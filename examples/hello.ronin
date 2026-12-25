@@ -1,0 +1,26 @@
+// A first program: values, functions, lists and maps.
+use print
+
+let party = [
+  {name: "Ayame", hp: 32, speed: 7},
+  {name: "Kenji", hp: 45, speed: 4},
+  {name: "Mori", hp: 18, speed: 9}
+]
+
+fn fastest(units) {
+  let best = units[0]
+  for u in units {
+    if u.speed > best.speed { best = u }
+  }
+  return best
+}
+
+let total = 0
+for u in party { total += u.hp }
+print("party of", len(party), "with", total, "hit points")
+print("first to act:", fastest(party).name)
+
+let names = []
+for u in party { push(names, u.name) }
+sort(names)
+print(join(names, ", "))
