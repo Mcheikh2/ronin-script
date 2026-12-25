@@ -139,21 +139,29 @@ Two details make this hold in corner cases:
 * **Charges before an error stay charged.** A built-in may charge fuel, then fail (a type error deep in its
   arguments, a string too long). The charge is kept, so the fuel reported for an error is exactly the
   budget needed to reach that error (D-015).
+* **Work that cannot be priced first stops early.** Three operations learn their size only while they work:
+  the text of `str`, the parts of `split` and the copies of a capability's arguments. In the weighted model
+  they stop once their work passes twice the fuel left (plus 64 units), drop what they made, and pause the
+  instruction as if it had been refused at the start, recording the cost reached. A run fed fuel in small
+  slices therefore retries them with at least double the fuel each time: the number of retries grows with
+  the logarithm of the cost, not with the number of slices (D-021).
 
 ### What a unit costs
 
 With the **flat** model every instruction costs one unit. That is simple and it is not a time budget: one
 `split` of a 200,000-character string is one instruction. Experiment F found the flat model's worst program
-5,621 times slower per unit than the median.
+8,946 times slower per unit than the median.
 
 The **weighted** model (the default, [src/costs.ts](../src/costs.ts)) charges extra for work that grows
-with the data: characters built (1 unit per 16), characters compared or searched (per 128), items copied
-(per 2), items shifted by `insert` and `remove` (per 16), objects made by `split` and `str` (4 each),
+with the data: characters built (1 unit per 16), characters compared (per 128), characters searched by
+`index_of` and `split` (per 8 of text and needle, or per 2 for a needle over 250 characters, which is searched
+in linear time by Knuth-Morris-Pratt because V8's own search is not linear for long needles, D-022), items
+copied (per 2), items shifted by `insert` and `remove` (per 16), objects made by `split` and `str` (4 each),
 comparisons in `sort` (2 each, n times ceil(log2(n + 1)) of them), function calls (2), heap walks, and host
-calls (10 by default, or the cost the host declares). Every one of these is computable from the arguments
-before the work starts, which is what keeps the fuel check atomic. Under this model the worst program
-measured was 3.1 times slower per unit than the median, and 4.1 times on a validation set that was not used
-to set the costs.
+calls (10 by default, or the cost the host declares). Almost all of these are computable from the arguments
+before the work starts, which is what keeps the fuel check atomic; the three that are not stop early, as
+described above. Under this model the worst program measured was 2.9 times slower per unit than the median,
+and 5.1 times on a validation set that was not used to set the costs.
 
 ### Memory
 
@@ -166,14 +174,17 @@ The VM adds every allocation to a running total. As long as `live + allocated si
 stays under the limit, nothing else happens. When it would pass the limit, the VM walks everything
 reachable from the value stack and the globals to find the exact live size: iteratively (an explicit work
 list, no recursion), with an epoch mark on each object (so shared and cyclic data count once), counting
-each distinct string once and skipping program constants. If the reachable size plus the new allocation
-still exceeds the limit, the script fails with `out_of_memory`; otherwise the total is reset to the
+each distinct string of up to 12 characters once and a longer string once for every slot that holds it (in
+V8, equal long strings are usually separate copies; a script cannot tell, so the walk assumes copies and
+a long string passed down several calls counts several times, D-020), and skipping program constants. If the
+reachable size plus the new allocation still exceeds the limit, the script fails with `out_of_memory`; otherwise the total is reset to the
 measured size and the script continues. Garbage therefore never counts against a script, and the moment of
 failure depends only on the script, not on V8's collector.
 
 A walk is work the host does for the script, so in the weighted model it is charged as fuel, and charged
 its worst case before it starts (one unit per 16 slots and objects it could visit). Experiment C compares
-the model with V8's real heap: within a factor of 3.39 for every kind of value measured.
+the model with V8's real heap: within a factor of 5.29 for every kind of value measured, the largest gap
+being separate copies of 12-character strings, which the model counts once.
 
 ### Capabilities and the boundary
 
@@ -188,8 +199,12 @@ Arguments cross into the host as fresh plain data (`toHost` in [src/host.ts](../
 strings, booleans, `null`, arrays and plain objects. Functions are refused, as are cycles, nesting deeper
 than the limit and values larger than `maxHostValueBytes`. Object keys are defined with
 `Object.defineProperty`, so a key named `__proto__` is an ordinary property and cannot reach a prototype.
-Results come back the same way (`fromHost`), and their size is reserved against the memory limit. A host
-function that throws becomes a `host` runtime error in the script; the exception does not propagate.
+Results come back the same way (`fromHost`), and their size is reserved against the memory limit; a map
+key longer than 4,096 characters is refused, as in scripts (D-023). A host function that throws becomes a
+`host` runtime error in the script; the exception does not propagate. A host function that returns a Promise
+is refused the same way, and the Promise gets a handler so that its later rejection cannot end the host
+process (D-024). The arguments' copies are charged by the items copied (D-021); the copy of a run's final
+value for `run()` or `call()` is not charged, but it is bounded by `maxHostValueBytes`.
 
 ### Determinism
 
@@ -224,7 +239,8 @@ frame, innermost first, with its function name, position, the locals whose live 
 instruction, and the captured values; plus the globals, fuel and memory figures. Values are shown as
 bounded previews (a list that contains itself prints as `[1, [...]]`). The release build has no `LINE`
 instructions, so debugging support costs nothing when it is not compiled in; with it compiled in but no
-breakpoint set, the measured slowdown was 1.01x to 1.22x (RESULTS.md section 1).
+breakpoint set, a debug build took 0.93x to 1.18x the time of a release build (RESULTS.md section 1; under
+1.00x is timing noise).
 
 ## 5. Errors with source spans
 
@@ -248,7 +264,7 @@ through `printable()`, which escapes control characters and shortens long text.
 
 [src/treewalk.ts](../src/treewalk.ts) is a second engine: a tree-walking interpreter over the same resolved
 syntax tree, with the same built-ins and the same checks. It exists for two reasons. It is the baseline
-for the speed comparison (experiment A: the VM was 1.40x to 4.61x as fast, geometric mean 2.31x). And it is
+for the speed comparison (experiment A: the VM was 1.30x to 4.24x as fast, geometric mean 2.24x). And it is
 an oracle: random programs run on both engines must agree on status, value, error kind, message, position
 and every printed line ([tests/differential.test.ts](../tests/differential.test.ts), experiment E).
 

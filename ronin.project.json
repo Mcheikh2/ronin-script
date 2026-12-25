@@ -7,7 +7,7 @@
   "description": "A TypeScript library with no runtime dependencies: a lexer, a Pratt parser, a resolver, a compiler to bytecode and a stack virtual machine. The VM checks every instruction's whole cost against its fuel before running it (so budgets are exact and resumable), counts memory with a deterministic size model and an exact reachability walk, reaches the host only through capabilities the script declares and the host grants, gives the same result for the same seed on every run, and has a line debugger. A tree-walking interpreter of the same language is the measured baseline and a differential oracle. A browser playground on 127.0.0.1:47380, styled as a printed language manual, runs scripts in the page. Experiments measure speed, fuel accuracy, fuel as time, memory per value, fuzzing, engine agreement and determinism (docs/RESULTS.md).",
   "problem": "Games that accept mods and hosts that run agent logic must run code they do not trust: it must not hang, exhaust memory, reach the host or behave differently on another machine. Wall-clock timeouts are not reproducible or resumable, plain instruction counts let one instruction hide unbounded work, and allocator-based memory limits change with the engine.",
   "audience": "Developers of web or Node games that let players script units, rules or mods; builders of agent sandboxes that run user- or model-written logic in a JavaScript host; people studying interpreter design.",
-  "differentiation": "From the research (research/ronin-script.md): embeddable interpreters bound execution by wall-clock deadlines (quickjs-emscripten), approximate operation counts (Rhai, piccolo) or host interrupts (Luau), and mostly leave memory to the host allocator. Ronin Script charges each instruction's whole weighted cost before running it, which made budgets exact and resumable in every measured case (800/800 exact, 3,133/3,133 sliced runs identical), kept the time per unit within 3.1x of the median on the measured programs (4.1x on a validation set), counts memory with a deterministic model and a cycle-safe walk, declares capabilities in the source and links them before running, and ships a line debugger, all in dependency-free TypeScript with its measurements published.",
+  "differentiation": "From the research (research/ronin-script.md): embeddable interpreters bound execution by wall-clock deadlines (quickjs-emscripten), approximate operation counts (Rhai, piccolo) or host interrupts (Luau), and mostly leave memory to the host allocator. Ronin Script charges each instruction's whole weighted cost before running it, which made budgets exact and resumable in every measured case (814/814 exact, 3,175/3,175 sliced runs identical), kept the time per unit within 2.9x of the median on the measured programs (5.1x on a validation set), counts memory with a deterministic model and a cycle-safe walk, declares capabilities in the source and links them before running, and ships a line debugger, all in dependency-free TypeScript with its measurements published.",
   "stack": [
     "TypeScript 7.1 (tsc, erasable syntax only)",
     "Node.js 24 (runs .ts by type stripping)",
@@ -22,44 +22,50 @@
     "Security engineer"
   ],
   "status": "alpha",
-  "status_note": "Everything the brief asks for is built, tested and measured, and the newcomer path (npm ci, npm test, npm start, examples, quick experiments, release) was run from a fresh clone. Alpha because it was run on one machine only (Windows 11, Node 24.21.0, Chrome for the playground), no real game or agent host uses it yet, the CI workflow was never run, and the API may still change.",
+  "status_note": "Everything the brief asks for is built, tested and measured, and the newcomer path (npm ci, npm test, npm start, examples, quick experiments, release) was run from a fresh clone. An independent review on 2026-12-25 reproduced the build, the 202 tests and the experiments from a clean clone, found nine ways for a script to do far more work or hold far more memory than its budget allowed, or to end the host process, plus two smaller defects, fixed them (D-020 to D-024, 34 new tests) and re-ran everything: 236 tests pass and every experiment invariant held (VERIFICATION.md). Alpha because it was run on one machine only (Windows 11, Node 24.21.0, Chrome for the playground), no real game or agent host uses it yet, the CI workflow was never run, and the API may still change.",
   "working": [
     "Lexer, Pratt parser, resolver and bytecode compiler, with diagnostics that carry source spans, hints and notes (tests/frontend.test.ts; screenshot 03)",
-    "Stack VM running the whole language; every semantics case gives the same output on the VM and the tree-walker (tests/semantics.test.ts), and 1,842 of 1,842 generated programs agreed (experiment E)",
-    "Fuel checked before every instruction for its whole cost, under flat and weighted cost models; exact and resumable (tests/limits.test.ts; experiment B: 800/800 exact at budget N, 800/800 stopped at N - 1, 3,133/3,133 sliced runs identical)",
+    "Stack VM running the whole language; every semantics case gives the same output on the VM and the tree-walker (tests/semantics.test.ts), and 1,841 of 1,841 generated programs agreed (experiment E)",
+    "Fuel checked before every instruction for its whole cost, under flat and weighted cost models; exact and resumable (tests/limits.test.ts; experiment B: 814/814 exact at budget N, 814/814 stopped at N - 1, 3,175/3,175 sliced runs identical)",
     "Paused expensive instructions resume cheaply, and charges made before an error stay charged (tests/limits.test.ts; experiments/micro/resume-cost.ts)",
-    "Memory limit from a deterministic size model with an exact, iterative, cycle-safe reachability walk charged as fuel (tests/limits.test.ts; experiment C)",
-    "Capabilities declared with use, linked before running (LinkError if not granted), not storable as values; copy-only host boundary refusing functions, cycles, deep or oversize values, with __proto__ kept as a plain key (tests/capabilities.test.ts, tests/security.test.ts)",
+    "str, split and the copies of a capability's arguments count their work as they go and stop at twice the fuel left, pausing before the instruction; exact under both cost models and under slicing, and a str() fed one unit at a time is retried O(log n) times (tests/review.test.ts R-3 to R-5; D-021)",
+    "String search in linear time: needles over 250 characters are searched by Knuth-Morris-Pratt and every search is paid for at search rates; index_of over a list pays for the characters it compares (tests/review.test.ts R-6 and R-8; D-022)",
+    "Map keys at most 4,096 characters: compile error key-too-long in literals, a value error at run time, a host error from capabilities (tests/review.test.ts R-2; D-023)",
+    "Memory limit from a deterministic size model with an exact, iterative, cycle-safe reachability walk charged as fuel; strings over 12 characters count once per reference, so separate copies of a long string cannot hide under the limit (tests/limits.test.ts, tests/review.test.ts R-1; experiment C; review-attacks-after.png)",
+    "Capabilities declared with use, linked before running (LinkError if not granted), not storable as values; copy-only host boundary refusing functions, cycles, deep or oversize values, Promises (their rejection handled) and map keys over 4,096 characters, with __proto__ kept as a plain key (tests/capabilities.test.ts, tests/security.test.ts, tests/review.test.ts R-2 and R-7)",
     "Refusal of control characters and Unicode bidirectional controls in source, and limits on nesting, expression height, names, source size, call depth and string length (tests/security.test.ts, tests/frontend.test.ts, tests/limits.test.ts)",
     "Determinism: the same seed and fuel give the same output across slices, VM instances and 4 Node processes including --jitless (tests/determinism.test.ts; experiment G)",
     "Debugger: line breakpoints, step into, over and out, inspect() of frames, locals, captures and globals, at no fuel cost (tests/debugger.test.ts; screenshot 02)",
     "Tree-walking interpreter of the same language as the speed baseline (experiment A)",
     "Fuzzing: 12,000 hostile, mutated and random programs with no host exception, internal error, budget overrun or memory overrun (experiment D; tests/fuzz.test.ts runs a smaller campaign on every npm test)",
-    "Browser playground on 127.0.0.1:47380: eight examples, run, breakpoints, stepping, frames, bytecode, fuel and memory meters, settings for fuel, memory, cost model, seed and granted capabilities, and a mock grid world (screenshots 01 to 06, captured with shot-web, no console errors)",
-    "Playground server bound to 127.0.0.1 with a Host check, GET and HEAD only, refusal of traversal, dotfiles, encoded separators and drive letters, and a strict Content-Security-Policy (tests/server.test.ts; probed with curl)",
+    "Browser playground on 127.0.0.1:47380: eight examples, run, breakpoints, stepping, frames, bytecode, fuel and memory meters, settings for fuel, memory, cost model, seed and granted capabilities, and a mock grid world (screenshots 01 to 06 and review-copies-out-of-memory.png, captured with shot-web, no console errors)",
+    "Playground server bound to 127.0.0.1 with a Host check, GET and HEAD only, refusal of traversal, dotfiles, encoded separators and drive letters, and a strict Content-Security-Policy (tests/server.test.ts; probed with curl by the builder and again by the review); a file that fails while it is read ends only that reply (checked by hand by the review with a file locked from PowerShell; no automated test)",
     "Example scripts each produce their documented outcome, and examples/embed.ts runs a host with a 400-unit budget per tick (tests/examples.test.ts)",
     "npm run experiments regenerates docs/RESULTS.md, three charts and results/results.json; --quick writes results/quick/ and checks the same invariants",
     "Release script: the library archive was installed into a scratch project and imported; the playground archive was unpacked and served by its own server.js",
-    "Fresh-clone check: npm ci, npm test (202 passed), typecheck, npm start on port 47381, examples/embed.ts, the quick experiments and npm run release all ran from a clean clone"
+    "Fresh-clone check: npm ci, npm test (202 passed), typecheck, npm start on port 47381, examples/embed.ts, the quick experiments and npm run release all ran from a clean clone; the review repeated npm ci, npm test (202 passed), typecheck, examples/embed.ts and npm start on port 47383 with curl probes from its own clean clone of commit 3a616e4"
   ],
   "missing": [
     "No package registry release: the package is private and ships as archives only",
-    "No fuel charge proportional to the size of a capability's result when it is converted into script values"
+    "No fuel charge proportional to the size of a capability's result when it is converted into script values, nor for copying the final value of run() or call() out to the host (both bounded by maxHostValueBytes)"
   ],
   "untested": [
     "Linux, macOS and arm64 machines; Node versions other than 24.21.0 (package.json allows 22.18 or newer)",
     "The playground in Firefox and Safari (only Chrome, through shot-web)",
     ".github/workflows/ci.yml: written, never run",
-    "Determinism across operating systems, CPU architectures and JavaScript engines other than V8 13.6 (expected from the design, not measured)"
+    "Determinism across operating systems, CPU architectures and JavaScript engines other than V8 13.6 (expected from the design, not measured)",
+    "The playground server's handling of a file that fails while it is read has no automated test (checked by hand on Windows only)"
   ],
   "known_limitations": [
-    "Measured on one machine, one OS and one Node version",
-    "The weighted costs were calibrated on this machine, partly on the programs used to evaluate them; on 164 programs not used for calibration one unit varied 4.1x in time",
-    "Capabilities run with the host's authority and cost what the host declares; an expensive capability declared cheap stretches a script's budget",
-    "The memory limit counts model bytes, not V8's heap: 0.30x to 3.39x of V8's measured bytes per value",
+    "Measured on one machine, one OS and one Node version; timings were taken while other programs were using the machine",
+    "The weighted costs were calibrated on this machine, partly on the programs used to evaluate them; on 164 programs not used for calibration one unit varied 5.1x in time, and the slowest of them vary between runs (worst 67 ns per unit in the published run, 99 in an earlier full run)",
+    "String search is priced for its worst case, so ordinary searches are overcharged (the index-of adversary runs at 0.2 ns per unit)",
+    "A run that stops inside str, split or a capability's argument copy has done up to twice its remaining fuel of unpaid work (D-021)",
+    "Capabilities run with the host's authority and cost what the host declares; an expensive capability declared cheap stretches a script's budget; capabilities must be synchronous",
+    "The memory limit counts model bytes, not V8's heap: 0.19x to 3.44x of V8's measured bytes per value; separate copies of strings of up to 12 characters count once, so a script can hold about 5 times its limit in them, while a longer string counts once per slot that holds it, arguments and locals included: one 1,048,576-character string passed down two calls runs out of the default 8 MiB limit although V8 holds one copy (D-020)",
     "Runs on the host's thread and cannot be interrupted inside one instruction; hosts slice fuel to keep pauses short; no protection against timing side channels",
     "Strings are UTF-16 code units: indexing and iteration can split characters outside the Basic Multilingual Plane",
-    "A small language: no error handling inside scripts, no modules, no coroutines, no integer type, no trigonometry (by design, for determinism)",
+    "A small language: no error handling inside scripts, no modules, no coroutines, no integer type, no trigonometry (by design, for determinism); map keys of at most 4,096 characters",
     "The debugger needs a debug build and has no conditional breakpoints, watches or reverse stepping; the playground keeps edits only while the page is open"
   ],
   "dependencies": [
@@ -78,7 +84,7 @@
   },
   "tests": {
     "ran": true,
-    "passed": 202,
+    "passed": 236,
     "failed": 0,
     "skipped": 0,
     "command": "npm test   (recorded with npm run test:record)",
@@ -118,19 +124,19 @@
     },
     {
       "file": "docs/screenshots/06-results-appendix.png",
-      "caption": "The playground's appendix \"A Measured results\" with the charts made by npm run experiments.",
+      "caption": "The playground's appendix \"A Measured results\" with the charts made by npm run experiments (the run at commit 8b0d1ba).",
       "kind": "browser",
-      "command": "npm start, then: node \"$RONIN_ROOT/tools/shot-web.mjs\" --url \"http://127.0.0.1:47380/playground/#hello\" --steps docs/screenshots/steps-appendix.json --width 1440 --height 1240"
+      "command": "npm start, then: node \"$RONIN_ROOT/tools/shot-web.mjs\" --url \"http://127.0.0.1:47380/playground/#hello\" --steps docs/screenshots/steps-appendix.json --width 1440 --height 1400"
     },
     {
       "file": "docs/screenshots/07-experiments-run.png",
-      "caption": "Terminal capture of the published experiment run (results/run.txt, the output of npm run experiments at commit 252cd6e): every section and \"Every invariant held.\"",
+      "caption": "Terminal capture of the published experiment run (results/run.txt, the output of npm run experiments at commit 8b0d1ba): every section and \"Every invariant held.\"",
       "kind": "terminal",
-      "command": "node \"$RONIN_ROOT/tools/termshot.mjs\" --out docs/screenshots/07-experiments-run.png --input results/run.txt --label \"npm run experiments\" --exit-code 0 --title \"Ronin Script: npm run experiments (results/run.txt)\" --max-lines 90 --width 1100"
+      "command": "node \"$RONIN_ROOT/tools/termshot.mjs\" --out docs/screenshots/07-experiments-run.png --input results/run.txt --label \"npm run experiments\" --exit-code 0 --title \"Ronin Script: npm run experiments (results/run.txt)\" --max-lines 110 --width 1100"
     },
     {
       "file": "docs/screenshots/08-chart-speedup.png",
-      "caption": "Chart from measured data: bytecode VM against the tree-walker on 9 programs (1.40x to 4.61x).",
+      "caption": "Chart from measured data: bytecode VM against the tree-walker on 9 programs (1.30x to 4.24x).",
       "kind": "browser",
       "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file docs/charts/speedup.svg --out docs/screenshots/08-chart-speedup.png --width 760 --height 448 --scale 2"
     },
@@ -138,44 +144,62 @@
       "file": "docs/screenshots/09-chart-fuel-time.png",
       "caption": "Chart from measured data: nanoseconds per fuel unit under the flat and weighted cost models, benchmarks and adversarial programs.",
       "kind": "browser",
-      "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file docs/charts/fuel-time.svg --out docs/screenshots/09-chart-fuel-time.png --width 760 --height 728 --scale 2"
+      "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file docs/charts/fuel-time.svg --out docs/screenshots/09-chart-fuel-time.png --width 760 --height 882 --scale 2"
     },
     {
       "file": "docs/screenshots/10-chart-memory.png",
       "caption": "Chart from measured data: the memory model's bytes per value against V8's heap.",
       "kind": "browser",
-      "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file docs/charts/memory.svg --out docs/screenshots/10-chart-memory.png --width 760 --height 542 --scale 2"
+      "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file docs/charts/memory.svg --out docs/screenshots/10-chart-memory.png --width 760 --height 622 --scale 2"
+    },
+    {
+      "file": "docs/screenshots/review-copies-out-of-memory.png",
+      "caption": "Added by the review: a script that keeps 500 separate copies of a 16,384-character string stops with out-of-memory under a 1 MiB limit (on the reviewed commit it finished, with 8.0 MiB of real heap).",
+      "kind": "browser",
+      "command": "npm start, then: node \"$RONIN_ROOT/tools/shot-web.mjs\" --url \"http://127.0.0.1:47380/playground/#hello\" --steps docs/screenshots/steps-review.json --width 1440 --height 900"
+    },
+    {
+      "file": "docs/screenshots/review-attacks-before.png",
+      "caption": "Added by the review: experiments/micro/review-attacks.ts on a clean clone of the reviewed commit 3a616e4: time per fuel unit of each attack and real heap growth of the memory attacks.",
+      "kind": "terminal",
+      "command": "git clone . .scratch/clone && git -C .scratch/clone checkout 3a616e4, then: node \"$RONIN_ROOT/tools/termshot.mjs\" --out docs/screenshots/review-attacks-before.png --cwd . --title \"Review attacks on the reviewed commit 3a616e4 (a clean clone in a scratch folder)\" --width 1100 -- node --expose-gc experiments/micro/review-attacks.ts ../../.scratch/clone/src/index.ts"
+    },
+    {
+      "file": "docs/screenshots/review-attacks-after.png",
+      "caption": "Added by the review: the same attacks on the fixed source (commit 8b0d1ba).",
+      "kind": "terminal",
+      "command": "node \"$RONIN_ROOT/tools/termshot.mjs\" --out docs/screenshots/review-attacks-after.png --cwd . --title \"Review attacks on the fixed source (commit 8b0d1ba)\" --width 1100 -- node --expose-gc experiments/micro/review-attacks.ts"
     }
   ],
   "performance": [
     {
       "metric": "Speed-up of the bytecode VM over the tree-walking interpreter, 9 benchmark programs",
-      "value": "1.40x to 4.61x, geometric mean 2.31x",
-      "method": "experiments/a-throughput.ts: both engines run the same resolved syntax tree with the same built-ins and host mock; median of 10 runs after 3 warm-up runs, engines alternated, weighted cost model, compilation excluded; AMD Ryzen 9 7900X, Windows 11, Node v24.21.0; commit 252cd6e (src/ unchanged since)",
+      "value": "1.30x to 4.24x, geometric mean 2.24x",
+      "method": "experiments/a-throughput.ts: both engines run the same resolved syntax tree with the same built-ins and host mock; median of 10 runs after 3 warm-up runs, engines alternated, weighted cost model, compilation excluded; commit 8b0d1ba (after the review's fixes), 2026-12-25T19:40Z; AMD Ryzen 9 7900X, Windows 11, Node v24.21.0; other programs were using the machine. The builder's run at 252cd6e gave 1.40x to 4.61x (2.31x)",
       "date": "2026-12-25"
     },
     {
       "metric": "VM throughput",
-      "value": "27 (sort) to 193 (closures) million instructions per second",
+      "value": "34 (sort) to 237 (loops) million instructions per second",
       "method": "Same runs as the speed-up: instructions = fuel under the flat model, divided by the median VM time",
       "date": "2026-12-25"
     },
     {
       "metric": "Fuel exactness",
-      "value": "800/800 runs identical at budget N, 800/800 stopped with out_of_fuel at N - 1, 3,133/3,133 runs in slices of 1, 7, 100 and 4,096 units identical; 0 violations",
-      "method": "experiments/b-fuel-exact.ts: 9 benchmarks, 13 adversarial programs and generated programs seeds 1 to 400, under both cost models, memory limit 64 KiB; 44 runs over 20,000,000 units skipped",
+      "value": "814/814 runs identical at budget N, 814/814 stopped with out_of_fuel at N - 1, 3,175/3,175 runs in slices of 1, 7, 100 and 4,096 units identical; 0 violations",
+      "method": "experiments/b-fuel-exact.ts: 9 benchmarks, 20 adversarial programs (7 of them added by the review) and generated programs seeds 1 to 400, under both cost models, memory limit 64 KiB; 44 runs over 20,000,000 units skipped; commit 8b0d1ba (after the review's fixes), 2026-12-25T19:40Z; AMD Ryzen 9 7900X, Windows 11, Node v24.21.0; other programs were using the machine",
       "date": "2026-12-25"
     },
     {
       "metric": "Time per fuel unit, worst program over median",
-      "value": "weighted model: worst 26.1 ns/unit, 3.1x the median (4.1x on 164 validation programs); flat model: worst 150,125 ns/unit (split), 5,621x the median",
-      "method": "experiments/f-fuel-time.ts: wall time over fuel used, median of 5 runs after one warm-up; validation set = generated seeds 500000 to 500599 that finish and use at least 2,000 units, not used to set the costs",
+      "value": "weighted model: worst 23.2 ns/unit (review-search-short), 2.9x the median; 5.1x on 164 validation programs (worst 67.0 ns/unit, so at most 67 ms per million units); flat model: worst 322,581 ns/unit (review-search-long), 8,946x the median",
+      "method": "experiments/f-fuel-time.ts: wall time over fuel used, median of 5 runs after one warm-up; validation set = generated seeds 500000 to 500599 that finish and use at least 2,000 units, not used to set the costs; commit 8b0d1ba (after the review's fixes), 2026-12-25T19:40Z; AMD Ryzen 9 7900X, Windows 11, Node v24.21.0; other programs were using the machine. The validation worst varies between runs (99.4 ns/unit in the review's run at fce2d33; one run under heavy load gave 639)",
       "date": "2026-12-25"
     },
     {
       "metric": "Memory per value, model against V8 heap",
-      "value": "model/V8 from 0.30 (fractional number: 8 vs 26.3 bytes) to 3.39 (100-character string: 221.6 vs 65.3 bytes); map with 3 keys 192 vs 225.4; closure 48 vs 105.7",
-      "method": "experiments/c-memory-child.ts in its own process with --expose-gc: K values kept in a list, heapUsed after two forced collections before and after, against measureMemory(); median of 3",
+      "value": "model/V8 from 0.19 (separate copies of a 12-character string: 8 vs 42.3 bytes) to 3.44 (100-character string: 221.6 vs 64.3 bytes); fractional number 8 vs 26.3 (0.30); separate copies of a 32-character string 88 vs 59.5; map with 3 keys 192 vs 224.0; closure 48 vs 105.7",
+      "method": "experiments/c-memory-child.ts in its own process with --expose-gc: K values kept in a list, heapUsed after two forced collections before and after, against measureMemory(); median of 3; commit 8b0d1ba (after the review's fixes), 2026-12-25T19:40Z; AMD Ryzen 9 7900X, Windows 11, Node v24.21.0; other programs were using the machine",
       "date": "2026-12-25"
     },
     {
@@ -186,7 +210,7 @@
     },
     {
       "metric": "Differential testing",
-      "value": "1,842 of 1,842 programs agreed (158 out-of-fuel runs not compared)",
+      "value": "1,841 of 1,841 programs agreed (159 out-of-fuel runs not compared)",
       "method": "experiments/d-fuzz.ts: generated seeds 400000 to 401999, hostility 0.04; status, value, error kind, message, position and printed lines compared",
       "date": "2026-12-25"
     },
@@ -198,13 +222,13 @@
     },
     {
       "metric": "Capability call overhead",
-      "value": "74 ns (no arguments), 115 ns (one number), 579 ns (returns a map of three fields)",
+      "value": "58 ns (no arguments), 83 ns (one number), 434 ns (returns a map of three fields)",
       "method": "experiments/f-fuel-time.ts: 200,000 calls in a loop minus the bare loop, median of 5 timings, the host function itself does nothing",
       "date": "2026-12-25"
     },
     {
       "metric": "Debug build overhead without breakpoints",
-      "value": "1.01x to 1.22x the release build's time",
+      "value": "0.93x to 1.18x the release build's time (a figure under 1.00x is timing noise)",
       "method": "experiments/a-throughput.ts: the same programs compiled with debug: true, same timing method",
       "date": "2026-12-25"
     },
@@ -219,21 +243,84 @@
       "value": "19 ms with the paused-instruction rule, 1,025 ms without it (613,226 resumes)",
       "method": "experiments/micro/resume-cost.ts, run against src/ and against a scratch copy with only the rule's early return removed",
       "date": "2026-12-25"
+    },
+    {
+      "metric": "Review attacks: time per fuel unit before and after the fixes",
+      "value": "has() among 150 keys of 20,004 characters 12,440 ns/unit, now refused at set-up (keys of 4,096: 18); str() of shared lists 1,097,467 -> 16; index_of with a 1,000-character needle 33,008 -> 15, with a 6-character needle 600 -> 23; split by a 1,000-character separator 1,960 -> 13; index_of over a list of long strings 3,948 -> 4; a capability call stopped with 400 units of fuel 17.71 ms -> 0.13 ms",
+      "method": "experiments/micro/review-attacks.ts (weighted model, median of 5 fresh VMs, one timed phase each) on a clean clone of the reviewed commit 3a616e4 and on commit 8b0d1ba; screenshots review-attacks-before.png and review-attacks-after.png. Times vary by tens of percent between runs on this machine",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Review attacks: real memory held under an 8 MiB model limit",
+      "value": "300 separate copies of a 1,048,576-character string: finished with 298 MiB of V8 heap growth on the reviewed commit, out-of-memory now; 200,000 copies of a 32-character string: 11 MiB real for 1.5 MiB of model before, out-of-memory now",
+      "method": "experiments/micro/review-attacks.ts with --expose-gc: heapUsed after forced collections before and after the run, against the model",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "A str() of 93,272 units fed one unit at a time",
+      "value": "13 ms stopping at twice the fuel left (the shipped rule); 606 ms at the fuel left plus 64; 9.7 s at exactly the fuel left",
+      "method": "The review's check on src/ and on a scratch copy of src/ with only stopAt changed (the copy was deleted after the review); tests/review.test.ts holds the shipped rule under 2 s",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Search with a long needle",
+      "value": "V8's indexOf: 3.3 to 3.5 s for one search of a 16,384-character needle in 1,048,576 characters that almost match everywhere; the Knuth-Morris-Pratt search now used: 9 ms for the same case (test included)",
+      "method": "The review's measurement with Node v24.21.0; tests/review.test.ts R-8 (limit 1,000 ms)",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "VM time after the review fixes, relative to the reviewed commit",
+      "value": "0.88x to 1.07x per benchmark program, geometric mean 0.99x (no measurable slowdown)",
+      "method": "The 9 benchmark programs run on both copies of the sources in one process, alternating, 15 rounds, median of the last 12; weighted model; 2026-12-25 on the machine above",
+      "date": "2026-12-25"
     }
   ],
   "blockers": [],
   "next_milestones": [
     "Run the suite on Linux, macOS and arm64 and with Node 22 (the CI workflow is written for it)",
-    "Charge capability results by size and re-validate the cost model",
+    "Charge capability results and the final value of run() and call() by size, and re-validate the cost model",
     "Code-point string operations",
     "Serialisable VM snapshots for save games and rollback",
     "Port the zero-cost line debugger and the exact memory walk to Agent Arena's Playbook (docs/AGENT-ARENA.md)"
   ],
   "review": {
-    "verdict": "not reviewed",
-    "by": "",
-    "date": "",
-    "open_issues": []
+    "verdict": "verified-with-issues",
+    "by": "verify agent, wave 2",
+    "date": "2026-12-25",
+    "open_issues": [
+      {
+        "severity": "medium",
+        "issue": "Since the D-020 fix a string over 12 characters counts once for every slot that holds it, arguments and locals included, because a script cannot tell a shared string from a copy: one 1,048,576-character string passed down two calls now fails with out-of-memory under the default 8 MiB limit (it ran on the reviewed commit), and between walks measureMemory() can exceed the limit. Fail-closed, deterministic; exact counting would need string identity"
+      },
+      {
+        "severity": "medium",
+        "issue": "Separate equal strings of up to 12 characters still count once in the memory model: a script can hold about 5 times its memory limit in such copies (D-020; 42.3 V8 bytes against 8 model bytes each)"
+      },
+      {
+        "severity": "low",
+        "issue": "Copying the final value of run() or call() out to the host, and converting a capability's result in, are not charged fuel by size (bounded by maxHostValueBytes: about 0.7 to 1 ms at the default 1 MiB)"
+      },
+      {
+        "severity": "low",
+        "issue": "A run that stops inside str, split or a capability's argument copy has first done up to twice its remaining fuel of unpaid work (D-021; 0.13 ms measured for a call stopped with 400 units)"
+      },
+      {
+        "severity": "low",
+        "issue": "Timing results come from one machine that was doing other work; the worst validation program varied from 67 to 99 ns per unit between full runs (one outlier of 639 under heavy load), so the 5.1x spread is approximate"
+      },
+      {
+        "severity": "low",
+        "issue": "Search rates are set for the worst case, so ordinary index_of and split calls are overcharged (the index-of adversary runs at 0.2 ns per unit)"
+      },
+      {
+        "severity": "low",
+        "issue": "The playground server's fix for a file that fails while it is read has no automated test (checked by hand on Windows)"
+      },
+      {
+        "severity": "low",
+        "issue": "In results/run.txt and screenshot 07 a few rows with long review-... names are shifted one column (cosmetic)"
+      }
+    ]
   },
   "updated": "2026-12-25"
 }

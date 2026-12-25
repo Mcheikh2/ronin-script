@@ -6,83 +6,92 @@ Ronin Script experiments
 AMD Ryzen 9 7900X 12-Core Processor, 24 logical cores, 63.2 GiB; Windows 11 Pro (Windows_NT 10.0.26300); Node v24.21.0
 
 A. Speed: bytecode VM against the tree-walker
-  agent     vm    6.7 ms  tree   12.2 ms  speed-up 1.83x  70 M instr/s
-  closures  vm   13.2 ms  tree   47.3 ms  speed-up 3.59x  193 M instr/s
-  fib       vm   14.5 ms  tree   67.1 ms  speed-up 4.61x  184 M instr/s
-  loops     vm   18.2 ms  tree   52.5 ms  speed-up 2.89x  165 M instr/s
-  nbody     vm   44.8 ms  tree   91.5 ms  speed-up 2.04x  88 M instr/s
-  records   vm   24.1 ms  tree   41.2 ms  speed-up 1.71x  107 M instr/s
-  sieve     vm   39.0 ms  tree   97.8 ms  speed-up 2.51x  149 M instr/s
-  sort      vm   20.7 ms  tree   29.1 ms  speed-up 1.40x  27 M instr/s
-  strings   vm    4.7 ms  tree    8.1 ms  speed-up 1.73x  57 M instr/s
-  (14.7 s)
+  agent     vm    8.2 ms  tree   13.2 ms  speed-up 1.61x  56 M instr/s
+  closures  vm   13.8 ms  tree   47.6 ms  speed-up 3.46x  184 M instr/s
+  fib       vm   13.2 ms  tree   55.9 ms  speed-up 4.24x  203 M instr/s
+  loops     vm   12.6 ms  tree   38.2 ms  speed-up 3.02x  237 M instr/s
+  nbody     vm   30.9 ms  tree   62.4 ms  speed-up 2.02x  128 M instr/s
+  records   vm   18.1 ms  tree   30.5 ms  speed-up 1.69x  142 M instr/s
+  sieve     vm   33.0 ms  tree   86.0 ms  speed-up 2.61x  176 M instr/s
+  sort      vm   16.5 ms  tree   21.4 ms  speed-up 1.30x  34 M instr/s
+  strings   vm    4.1 ms  tree    7.0 ms  speed-up 1.72x  65 M instr/s
+  (12.4 s)
 
 B. Fuel accuracy: budget N, N - 1 and slices
-  weighted: 400 programs checked so far, 0 violations
-  flat: 800 programs checked so far, 0 violations
-  (32.1 s)
+  weighted: 407 programs checked so far, 0 violations
+  flat: 814 programs checked so far, 0 violations
+  (29.6 s)
 
 C. Memory per value: model against V8 heap
-  integer              model    8.0 B   V8   10.3 B
+  integer              model    8.0 B   V8   10.4 B
   fractional number    model    8.0 B   V8   26.3 B
   nil                  model    8.0 B   V8   10.3 B
   string, 2-7 chars    model   36.9 B   V8   34.4 B
-  string, ~100 chars   model  221.6 B   V8   65.3 B
-  empty list           model   40.0 B   V8   76.0 B
-  list of 10 numbers   model  120.0 B   V8  167.9 B
-  map with 3 keys      model  192.0 B   V8  225.4 B
+  string, ~100 chars   model  221.6 B   V8   64.3 B
+  empty list           model   40.0 B   V8   73.0 B
+  list of 10 numbers   model  120.0 B   V8  167.8 B
+  map with 3 keys      model  192.0 B   V8  224.0 B
   closure, 1 capture   model   48.0 B   V8  105.7 B
-  (1.3 s)
+  string, 12 chars, copies model    8.0 B   V8   42.3 B
+  string, 32 chars, copies model   88.0 B   V8   59.5 B
+  (1.8 s)
 
 D. Fuzzing: random programs against the host's invariants
   generated, hostile (hostility 0.3): 3000 ran, 0 rejected at compile or link time
   token mutations of generated programs: 1082 ran, 1918 rejected at compile or link time
   character mutations of generated programs: 117 ran, 2883 rejected at compile or link time
   random text: 18 ran, 2982 rejected at compile or link time
-  (5.9 s)
+  (6.7 s)
 
 E. Differential testing: VM against tree-walker
-  1842 compared, 1842 agreed, 158 skipped (out of fuel)
-  (7.7 s)
+  1841 compared, 1841 agreed, 159 skipped (out of fuel)
+  (7.5 s)
 
 F. Fuel as time: nanoseconds per unit, flat and weighted
-  agent           flat      24.2 ns/unit   weighted   22.9 ns/unit
-  closures        flat       9.0 ns/unit   weighted    6.5 ns/unit
-  fib             flat       7.1 ns/unit   weighted    5.6 ns/unit
-  loops           flat       6.7 ns/unit   weighted    6.7 ns/unit
-  nbody           flat       9.9 ns/unit   weighted    9.4 ns/unit
-  records         flat       8.4 ns/unit   weighted    9.1 ns/unit
-  sieve           flat       6.8 ns/unit   weighted    5.9 ns/unit
-  sort            flat      36.8 ns/unit   weighted    8.5 ns/unit
-  strings         flat      16.4 ns/unit   weighted   14.0 ns/unit
-  string-compare  flat     181.7 ns/unit   weighted    3.9 ns/unit
-  string-order    flat     292.0 ns/unit   weighted    4.2 ns/unit
-  sort-strings    flat     152.2 ns/unit   weighted   10.3 ns/unit
-  split           flat  150125.2 ns/unit   weighted    8.2 ns/unit
-  join            flat     112.9 ns/unit   weighted   11.7 ns/unit
-  str-of-list     flat     575.5 ns/unit   weighted   21.5 ns/unit
-  index-of        flat     256.8 ns/unit   weighted    3.3 ns/unit
-  map-keys        flat      54.9 ns/unit   weighted    6.5 ns/unit
-  map-loop        flat       7.8 ns/unit   weighted   10.3 ns/unit
-  slice-list      flat      29.2 ns/unit   weighted    4.8 ns/unit
-  host-copy       flat     795.9 ns/unit   weighted   26.1 ns/unit
-  memory-walks    flat      12.9 ns/unit   weighted    9.1 ns/unit
-  insert-front    flat      18.9 ns/unit   weighted    4.7 ns/unit
+  agent           flat      31.9 ns/unit   weighted   13.9 ns/unit
+  closures        flat       5.9 ns/unit   weighted    5.3 ns/unit
+  fib             flat       5.3 ns/unit   weighted    4.5 ns/unit
+  loops           flat       4.7 ns/unit   weighted    5.0 ns/unit
+  nbody           flat       7.0 ns/unit   weighted    6.7 ns/unit
+  records         flat       6.6 ns/unit   weighted    8.3 ns/unit
+  sieve           flat       5.2 ns/unit   weighted    5.1 ns/unit
+  sort            flat      36.1 ns/unit   weighted    6.3 ns/unit
+  strings         flat      16.1 ns/unit   weighted    9.8 ns/unit
+  string-compare  flat     217.4 ns/unit   weighted    4.0 ns/unit
+  string-order    flat     288.4 ns/unit   weighted    4.0 ns/unit
+  sort-strings    flat     106.0 ns/unit   weighted    8.8 ns/unit
+  split           flat  180234.5 ns/unit   weighted    8.0 ns/unit
+  join            flat      77.2 ns/unit   weighted    8.0 ns/unit
+  str-of-list     flat     467.1 ns/unit   weighted   17.6 ns/unit
+  index-of        flat     230.7 ns/unit   weighted    0.2 ns/unit
+  map-keys        flat      52.8 ns/unit   weighted    9.1 ns/unit
+  map-loop        flat       5.4 ns/unit   weighted    8.9 ns/unit
+  slice-list      flat      25.0 ns/unit   weighted    3.8 ns/unit
+  host-copy       flat     582.2 ns/unit   weighted   22.7 ns/unit
+  memory-walks    flat       8.7 ns/unit   weighted    7.8 ns/unit
+  insert-front    flat      13.0 ns/unit   weighted    3.0 ns/unit
+  review-str-too-long flat    2614.6 ns/unit   weighted    8.4 ns/unit
+  review-index-of-list flat    5778.8 ns/unit   weighted    3.5 ns/unit
+  review-search-short flat  166048.1 ns/unit   weighted   23.2 ns/unit
+  review-search-long flat  322581.4 ns/unit   weighted   11.9 ns/unit
+  review-split-long flat  284371.4 ns/unit   weighted   14.8 ns/unit
+  review-long-keys flat      13.0 ns/unit   weighted    9.3 ns/unit
+  review-walk-long-strings flat       9.9 ns/unit   weighted    1.1 ns/unit
   validation: 164 generated programs timed
-  weighted ns/unit, quarter with most capability calls: 35.3; fewest: 9.7
-  capability call, no arguments, returns nil: 74 ns
-  capability call, one number argument, returns nil: 115 ns
-  capability call, no arguments, returns a map of three fields (one a two-item list): 579 ns
-  (12.4 s)
+  weighted ns/unit, quarter with most capability calls: 27.0; fewest: 7.0
+  capability call, no arguments, returns nil: 58 ns
+  capability call, one number argument, returns nil: 83 ns
+  capability call, no arguments, returns a map of three fields (one a two-item list): 434 ns
+  (14.7 s)
 
 G. Determinism: other processes, other V8 flags, slices
-  in this process: 6bc88b59fb1192c6...
-  typescript, node (no flags): 6bc88b59fb1192c6... same
-  typescript, node --max-semi-space-size=1: 6bc88b59fb1192c6... same
-  javascript, node (no flags): 6bc88b59fb1192c6... same
-  javascript, node --jitless: 6bc88b59fb1192c6... same
+  in this process: 7b59179c190ae485...
+  typescript, node (no flags): 7b59179c190ae485... same
+  typescript, node --max-semi-space-size=1: 7b59179c190ae485... same
+  javascript, node (no flags): 7b59179c190ae485... same
+  javascript, node --jitless: 7b59179c190ae485... same
   sliced runs equal to whole runs: 300 of 300
-  (4.2 s)
+  (4.1 s)
 
-Wrote results/results.json, docs/RESULTS.md and docs/charts/ (commit 252cd6e).
+Wrote results/results.json, docs/RESULTS.md and docs/charts/ (commit 8b0d1ba).
 Every invariant held.

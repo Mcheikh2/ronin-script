@@ -8,7 +8,7 @@ measured.
 
 ```sh
 npm ci
-npm test            # 202 tests, a few seconds
+npm test            # 236 tests, a few seconds
 npm run typecheck
 ```
 

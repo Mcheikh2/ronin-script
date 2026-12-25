@@ -76,5 +76,5 @@ Two further ideas are weaker:
 Playbook caps strings at 200 characters at run time and string literals at 120. With strings that short,
 size-dependent string costs barely matter, which is why a flat instruction budget works for it. Ronin
 Script allows strings up to 1,048,576 characters by default and therefore needs the weighted model:
-under the flat model one `split` took 150,125 ns per unit (RESULTS.md section 3). An embedder who adopts
+under the flat model one `split` of a 200,000-character string took 180,235 ns per unit (RESULTS.md section 3). An embedder who adopts
 Playbook-like limits could use the flat model safely; one who allows large data should not.

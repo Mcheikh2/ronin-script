@@ -154,8 +154,9 @@ describe("review R-3: str() is paid for as its text is built", () => {
   });
 
   it("weighted: fed one unit at a time, a long str() is retried a few times, not once per unit (D-021)", () => {
-    // About 93,000 units of text. Stopping exactly at the fuel left would retry it once per unit fed, each
-    // retry building up to the fuel so far: tens of seconds. stopAt() doubles the fuel between retries.
+    // 93,272 units. Stopping exactly at the fuel left retries it once per unit fed, each retry building up to
+    // the fuel so far: measured 9.7 s (606 ms at the fuel left plus 64). stopAt() doubles the fuel between
+    // retries: 13 ms (2026-12-25, docs/DECISIONS.md D-021).
     const src = `${DAG.replace("0..12", "0..4")}return len(str(l3))`;
     const whole = new VM(compileOk(src), { fuel: 1e9 }).run();
     const vm = new VM(compileOk(src), { fuel: 1 });

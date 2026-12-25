@@ -55,7 +55,7 @@ The host runs the top level once, then calls `tick()` with a fuel budget each ga
 | number | `7`, `-0.5`, `1e21` | `/` never rounds (`7 / 2` is `3.5`); `%` is floored (`-7 % 3` is `2`). |
 | string | `"ronin"` | Immutable. `+` joins two strings; `s[0]` and `s[-1]` read one character. |
 | list | `[1, "a", nil]` | Indexes start at 0; negative indexes count from the end. |
-| map | `{hp: 10, "two words": 1}` | Keys are strings, kept in insertion order. `m.hp` and `m["hp"]` are the same. |
+| map | `{hp: 10, "two words": 1}` | Keys are strings of at most 4,096 characters, kept in insertion order. `m.hp` and `m["hp"]` are the same. |
 | function | `fn(x) { return x * 2 }` | Named with `fn name() {}` or anonymous. |
 
 Only `nil` and `false` are false in a condition; `0` and `""` are true.
@@ -141,7 +141,8 @@ a top-level variable.
 script calls. The host must grant every one when it creates the VM, or the script does not start (a link
 error lists what is missing). Capabilities and built-ins can only be called; they cannot be stored in a
 variable, list or map, or passed as values. Arguments go to the host as copies (no functions, no cycles,
-limited depth and size), and results come back as copies.
+limited depth and size), and results come back as copies. A capability must return its result at once: one that
+returns a Promise (an `async` function) gives a `host` error.
 
 ## Built-in functions
 
@@ -208,6 +209,7 @@ Running out of fuel is not an error: it is the `out_of_fuel` status, and the hos
 | Value-stack slots | 65,536 | `VMOptions.maxStackSlots` |
 | Longest string built at run time | 1,048,576 characters | `VMOptions.maxStringLength` |
 | One value crossing the host boundary | 1 MiB (model bytes) | `VMOptions.maxHostValueBytes` |
+| Map key length | 4,096 characters | fixed: a longer key in a map literal is the compile error `key-too-long`; adding one at run time is a `value` error |
 | Source length / tokens | 1,000,000 characters / 250,000 | `CompileOptions.limits` |
 | Name length | 128 characters | `CompileOptions.limits` |
 | Nesting of blocks and brackets / expression height | 64 / 256 | `CompileOptions.limits` |

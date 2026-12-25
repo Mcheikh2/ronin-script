@@ -1,0 +1,34 @@
+[
+  {
+    "action": "wait-for",
+    "selector": "#hl .line"
+  },
+  {
+    "action": "wait",
+    "ms": 400
+  },
+  {
+    "action": "eval",
+    "js": "const s = document.querySelector(\"#source\"); s.value = \"// Review check, 2026-12-25: separate copies of\\n// one long string. Each pass builds a new string\\n// of 16,384 characters equal to the last, and\\n// indexing it makes V8 keep a full copy. Equal\\n// strings used to count once: 500 copies (8 MiB)\\n// fit in a 1 MiB limit. Now each copy counts.\\nuse print\\n\\nlet h = \\\"ronin \\\"\\nwhile len(h) < 8192 { h = h + h }\\nh = slice(h, 0, 8192)\\nlet keep = []\\nfor i in 0..500 {\\n  let t = h + h\\n  let first = t[0]\\n  push(keep, t)\\n}\\nprint(\\\"kept\\\", len(keep), \\\"copies\\\")\\n\"; s.dispatchEvent(new Event(\"input\"));"
+  },
+  {
+    "action": "wait",
+    "ms": 400
+  },
+  {
+    "action": "click",
+    "selector": "#tab-output"
+  },
+  {
+    "action": "click",
+    "selector": "#run"
+  },
+  {
+    "action": "wait",
+    "ms": 1500
+  },
+  {
+    "action": "shot",
+    "out": "docs/screenshots/review-copies-out-of-memory.png"
+  }
+]

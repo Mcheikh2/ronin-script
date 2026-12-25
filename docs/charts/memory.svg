@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="542" viewBox="0 0 760 542" role="img" aria-label="Bytes per value: the budget's model against V8's heap">
-<rect width="760" height="542" fill="#f5f0e3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="622" viewBox="0 0 760 622" role="img" aria-label="Bytes per value: the budget's model against V8's heap">
+<rect width="760" height="622" fill="#f5f0e3"/>
 <text x="28" y="36" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="20" fill="#1d1b17">Bytes per value: the budget's model against V8's heap</text>
 <text x="28" y="58" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13.5" font-style="italic" fill="#6b6455">Each value kept in a list, so both figures include its 8-byte list slot. Median of 3 runs.</text>
 <line x1="28" y1="70" x2="732" y2="70" stroke="#1d1b17" stroke-width="0.8"/>
@@ -7,64 +7,74 @@
 <text x="238" y="94" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" fill="#1d1b17">V8 heap, bytes per value</text>
 <rect x="448" y="84" width="14" height="10" fill="#1f3d8a"/>
 <text x="468" y="94" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" fill="#1d1b17">Ronin Script model, bytes per value</text>
-<line x1="218" y1="108" x2="218" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="218" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">0</text>
-<line x1="311.49754079281854" y1="108" x2="311.49754079281854" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="311.49754079281854" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">50</text>
-<line x1="404.99508158563714" y1="108" x2="404.99508158563714" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="404.99508158563714" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">100</text>
-<line x1="498.49262237845574" y1="108" x2="498.49262237845574" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="498.49262237845574" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">150</text>
-<line x1="591.9901631712743" y1="108" x2="591.9901631712743" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="591.9901631712743" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">200</text>
-<line x1="685.4877039640928" y1="108" x2="685.4877039640928" y2="472" stroke="#d8cfba" stroke-width="0.6"/>
-<text x="685.4877039640928" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">250</text>
-<text x="454" y="506" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="12.5" font-style="italic" fill="#6b6455" text-anchor="middle">bytes per value</text>
+<line x1="218" y1="108" x2="218" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="218" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">0</text>
+<line x1="312.0685415919433" y1="108" x2="312.0685415919433" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="312.0685415919433" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">50</text>
+<line x1="406.1370831838866" y1="108" x2="406.1370831838866" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="406.1370831838866" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">100</text>
+<line x1="500.20562477582985" y1="108" x2="500.20562477582985" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="500.20562477582985" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">150</text>
+<line x1="594.2741663677732" y1="108" x2="594.2741663677732" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="594.2741663677732" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">200</text>
+<line x1="688.3427079597164" y1="108" x2="688.3427079597164" y2="552" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="688.3427079597164" y="568" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">250</text>
+<text x="454" y="586" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="12.5" font-style="italic" fill="#6b6455" text-anchor="middle">bytes per value</text>
 <text x="208" y="136" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">integer</text>
-<rect x="218" y="117" width="19.33686219464019" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="242.3368621946402" y="128" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">10.3</text>
-<rect x="218" y="132" width="14.959606526850962" height="13" fill="#1f3d8a"/>
-<text x="237.95960652685096" y="143" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
+<rect x="218" y="117" width="19.482573276524022" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="242.48257327652402" y="128" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">10.4</text>
+<rect x="218" y="132" width="15.050966654710919" height="13" fill="#1f3d8a"/>
+<text x="238.05096665471092" y="143" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
 <text x="208" y="176" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">fractional number</text>
-<rect x="218" y="157" width="49.23819851854256" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="272.23819851854256" y="168" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">26.3</text>
-<rect x="218" y="172" width="14.959606526850962" height="13" fill="#1f3d8a"/>
-<text x="237.95960652685096" y="183" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
+<rect x="218" y="157" width="49.54861003047438" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="272.5486100304744" y="168" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">26.3</text>
+<rect x="218" y="172" width="15.050966654710919" height="13" fill="#1f3d8a"/>
+<text x="238.05096665471092" y="183" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
 <text x="208" y="216" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">nil</text>
-<rect x="218" y="197" width="19.29527448849555" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="242.29527448849555" y="208" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">10.3</text>
-<rect x="218" y="212" width="14.959606526850962" height="13" fill="#1f3d8a"/>
-<text x="237.95960652685096" y="223" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
+<rect x="218" y="197" width="19.413790358911967" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="242.41379035891197" y="208" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">10.3</text>
+<rect x="218" y="212" width="15.050966654710919" height="13" fill="#1f3d8a"/>
+<text x="238.05096665471092" y="223" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
 <text x="208" y="256" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string, 2-7 chars</text>
-<rect x="218" y="237" width="64.27290227015834" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="287.27290227015834" y="248" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">34.4</text>
-<rect x="218" y="252" width="68.98042865104412" height="13" fill="#1f3d8a"/>
-<text x="291.9804286510441" y="263" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">36.9</text>
+<rect x="218" y="237" width="64.69319369777759" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="287.6931936977776" y="248" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">34.4</text>
+<rect x="218" y="252" width="69.40170047862074" height="13" fill="#1f3d8a"/>
+<text x="292.40170047862074" y="263" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">36.9</text>
 <text x="208" y="296" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string, ~100 chars</text>
-<rect x="218" y="277" width="122.09641897446068" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="345.0964189744607" y="288" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">65.3</text>
-<rect x="218" y="292" width="414.2980749775479" height="13" fill="#1f3d8a"/>
-<text x="637.2980749775479" y="303" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">221.6</text>
+<rect x="218" y="277" width="121.0464962625133" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="344.0464962625133" y="288" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">64.3</text>
+<rect x="218" y="292" width="416.82824347055896" height="13" fill="#1f3d8a"/>
+<text x="639.828243470559" y="303" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">221.6</text>
 <text x="208" y="336" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">empty list</text>
-<rect x="218" y="317" width="142.15366102140138" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="365.1536610214014" y="328" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">76.0</text>
-<rect x="218" y="332" width="74.79803263425487" height="13" fill="#1f3d8a"/>
-<text x="297.79803263425487" y="343" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">40.0</text>
+<rect x="218" y="317" width="137.3379635889055" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="360.3379635889055" y="328" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">73.0</text>
+<rect x="218" y="332" width="75.2548332735546" height="13" fill="#1f3d8a"/>
+<text x="298.2548332735546" y="343" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">40.0</text>
 <text x="208" y="376" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">list of 10 numbers</text>
-<rect x="218" y="357" width="313.9261461974455" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="536.9261461974455" y="368" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">167.9</text>
-<rect x="218" y="372" width="224.3940979027646" height="13" fill="#1f3d8a"/>
-<text x="447.3940979027646" y="383" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">120.0</text>
+<rect x="218" y="357" width="315.727137709202" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="538.727137709202" y="368" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">167.8</text>
+<rect x="218" y="372" width="225.7644998206639" height="13" fill="#1f3d8a"/>
+<text x="448.7644998206639" y="383" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">120.0</text>
 <text x="208" y="416" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">map with 3 keys</text>
 <rect x="218" y="397" width="421.42857142857133" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="644.4285714285713" y="408" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">225.4</text>
-<rect x="218" y="412" width="359.0305566444233" height="13" fill="#1f3d8a"/>
-<text x="582.0305566444233" y="423" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">192.0</text>
+<text x="644.4285714285713" y="408" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">224.0</text>
+<rect x="218" y="412" width="361.2231997130623" height="13" fill="#1f3d8a"/>
+<text x="584.2231997130623" y="423" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">192.0</text>
 <text x="208" y="456" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">closure, 1 capture</text>
-<rect x="218" y="437" width="197.6612810392819" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
-<text x="420.6612810392819" y="448" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">105.7</text>
-<rect x="218" y="452" width="89.75763916110583" height="13" fill="#1f3d8a"/>
-<text x="312.7576391611058" y="463" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">48.0</text>
-<line x1="28" y1="512" x2="732" y2="512" stroke="#d8cfba" stroke-width="0.8"/>
-<text x="28" y="529" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="11.5" fill="#6b6455">V8 heap read after forced collections (node --expose-gc). Measured 2026-12-25 on AMD Ryzen 9 7900X 12-Core Processor, Node v24.21.0.</text>
+<rect x="218" y="437" width="198.85502704837273" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="421.85502704837273" y="448" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">105.7</text>
+<rect x="218" y="452" width="90.30579992826557" height="13" fill="#1f3d8a"/>
+<text x="313.30579992826557" y="463" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">48.0</text>
+<text x="208" y="496" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string, 12 chars, copies</text>
+<rect x="218" y="477" width="79.58702826061335" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="302.58702826061335" y="488" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">42.3</text>
+<rect x="218" y="492" width="15.05134292887729" height="13" fill="#1f3d8a"/>
+<text x="238.0513429288773" y="503" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">8.0</text>
+<text x="208" y="536" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string, 32 chars, copies</text>
+<rect x="218" y="517" width="111.87526498629848" height="13" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1"/>
+<text x="334.8752649862985" y="528" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">59.5</text>
+<rect x="218" y="532" width="165.56063320182022" height="13" fill="#1f3d8a"/>
+<text x="388.5606332018202" y="543" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#1d1b17">88.0</text>
+<line x1="28" y1="592" x2="732" y2="592" stroke="#d8cfba" stroke-width="0.8"/>
+<text x="28" y="609" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="11.5" fill="#6b6455">V8 heap read after forced collections (node --expose-gc). Measured 2026-12-25 on AMD Ryzen 9 7900X 12-Core Processor, Node v24.21.0.</text>
 </svg>
