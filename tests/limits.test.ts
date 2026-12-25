@@ -134,7 +134,8 @@ describe("fuel", () => {
   it("does not redo a paused instruction's work until the fuel covers what it was short", () => {
     // sort() of 3,000 long strings costs about 600,000 units. Fed one unit at a time it is resumed
     // 600,000 times; each resume must return at once instead of re-checking 3,000 items.
-    // Measured on the development machine: 24 ms with this rule, 1,023 ms without it.
+    // Measured on the development machine: 19 ms with this rule, 1,025 ms without it
+    // (experiments/micro/resume-cost.ts, docs/DECISIONS.md D-014).
     const src = `let p = "q"\nfor i in 0..10 { p = p + p }\nlet xs = []\nfor i in 0..3000 { push(xs, p + str((i * 7919) % 3000)) }\nsort(xs)\nreturn len(xs)`;
     const whole = new VM(compileOk(src), { fuel: 1e9 }).run();
     const vm = new VM(compileOk(src), { fuel: 1 });

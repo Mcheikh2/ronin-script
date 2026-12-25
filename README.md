@@ -210,10 +210,12 @@ a differential campaign, every example's expected outcome, and the playground se
 
 ## Release
 
-`npm run release -- --out <dir>` rebuilds from the working tree and writes, into `<dir>`, the library as an
-npm package archive, the playground site as a tar archive (run it with `node playground/server.js` from the
-unpacked folder), `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SHA256SUMS.txt` and `BUILD.txt` (commit, date and
-command). The studio keeps the published build in `builds/ronin-script/`.
+`npm run release -- --out <dir>` builds from the committed source (it stops if tracked files have
+uncommitted changes, unless given `--allow-dirty`) and writes, into `<dir>` (default `release/`), the
+library as an npm package archive (`npm install ./ronin-script-0.1.0.tgz`), the playground site as a tar
+archive (run it with `node playground/server.js` from the unpacked folder), `LICENSE`,
+`THIRD_PARTY_NOTICES.md`, `SHA256SUMS.txt` and `BUILD.txt` (commit, date, command and tool versions).
+The studio keeps the published build in `builds/ronin-script/`.
 
 ## Known limitations
 

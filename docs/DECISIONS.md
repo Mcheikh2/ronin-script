@@ -181,8 +181,11 @@ of range is almost always a bug.
 less fuel than that returns `out_of_fuel` at once, without redoing the instruction's checks.
 
 **Why.** Some checks are O(n) (a built-in computing its cost over a long list). A host feeding fuel in
-small slices would redo them on every resume: in the test added for this, a sort of 3,000 long strings
-resumed one unit at a time took 1,023 ms before the change and 24 ms after.
+small slices would redo them on every resume. [experiments/micro/resume-cost.ts](../experiments/micro/resume-cost.ts)
+feeds `sort()` of 3,000 long strings one unit at a time (613,226 resumes, 613,227 units, the same total
+as one uninterrupted run). Run on 2026-12-25 (Node v24.21.0): 19 ms with the rule, 1,025 ms on a copy of
+`src/` with only the rule's early return removed. `tests/limits.test.ts` holds the same program to under
+500 ms.
 
 **Cost.** One field and one comparison per resume.
 
