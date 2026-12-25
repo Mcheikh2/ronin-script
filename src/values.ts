@@ -91,11 +91,19 @@ function quote(s: string): string {
 /** Nesting deeper than this prints as `[...]` or `{...}`, like a cycle. */
 export const DISPLAY_DEPTH = 32;
 
+/** Counts of the work `display` did, for fuel accounting. */
+export interface DisplayStats {
+  /** Values visited. */
+  values: number;
+  /** Numbers formatted: the expensive part of turning data into text. */
+  numbers: number;
+}
+
 /**
  * Text form of a value, as `str()` and the debugger show it. Strings inside lists and maps are quoted;
  * a top-level string is shown as is unless `quoteTop` is set. Throws `string-too-long` past `maxLength`.
  */
-export function display(v: Value, maxLength: number, quoteTop = false): string {
+export function display(v: Value, maxLength: number, quoteTop = false, stats?: DisplayStats): string {
   const parts: string[] = [];
   let length = 0;
   const path = new Set<RList | RMap>();
@@ -107,6 +115,10 @@ export function display(v: Value, maxLength: number, quoteTop = false): string {
     parts.push(s);
   };
   const go = (x: Value, depth: number, quoted: boolean): void => {
+    if (stats !== undefined) {
+      stats.values++;
+      if (typeof x === "number") stats.numbers++;
+    }
     if (x === null) emit("nil");
     else if (typeof x === "boolean") emit(x ? "true" : "false");
     else if (typeof x === "number") emit(formatNumber(x));

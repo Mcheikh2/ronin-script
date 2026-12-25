@@ -1,0 +1,12 @@
+// Sorting seeded random numbers: built-in heavy.
+fn run() {
+  let total = 0
+  for r in 0..20 {
+    let xs = []
+    for i in 0..4000 { push(xs, rand(100000)) }
+    sort(xs)
+    total += xs[0] + xs[-1]
+  }
+  return total
+}
+return run()

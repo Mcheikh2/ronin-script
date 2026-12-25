@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type Capabilities, compile, formatDiagnostic, formatRuntimeError, VM } from "../src/index.ts";
+import { type Capabilities, compile, COSTS, formatDiagnostic, formatRuntimeError, VM } from "../src/index.ts";
 import { compileOk } from "./support/run.ts";
 
 /** Attacks on the boundaries that are not about capabilities: source text, messages and hidden costs. */
@@ -107,7 +107,7 @@ describe("work that takes host time is paid for in fuel (weighted model)", () =>
     const setup = "let a = \"x\"\nfor i in 0..16 { a = a + a }\nlet b = slice(a, 0)\nlet c = slice(a, 0)\n";
     for (const op of ["==", "!=", "<", ">="]) {
       const extra = fuelOf(`${setup}for i in 0..100 { let t = b ${op} c }`) - fuelOf(`${setup}for i in 0..100 { let t = 1 ${op} 1 }`);
-      assert.ok(extra >= 100 * (65536 / 16), `${op}: ${extra}`);
+      assert.ok(extra >= 100 * (65536 / COSTS.SCAN_CHARS_PER_UNIT), `${op}: ${extra}`);
     }
   });
 
@@ -116,11 +116,11 @@ describe("work that takes host time is paid for in fuel (weighted model)", () =>
     const setup = "use see\nlet xs = []\nfor i in 0..1000 { push(xs, i) }\n";
     const big = fuelOf(`${setup}for i in 0..10 { see(xs) }`, caps);
     const small = fuelOf(`${setup}for i in 0..10 { see(0) }`, caps);
-    assert.ok(big - small >= 10 * (1000 / 16), `big ${big}, small ${small}`);
+    assert.ok(big - small >= 10 * (1000 / COSTS.ITEMS_PER_UNIT), `big ${big}, small ${small}`);
   });
 
   it("sorting long strings", () => {
     const mk = (len: number): string => `let s = "${"y".repeat(len)}"\nlet xs = []\nfor i in 0..200 { push(xs, s + str(i)) }\nsort(xs)`;
-    assert.ok(fuelOf(mk(2000)) > fuelOf(mk(1)) + (200 * 2000) / 16);
+    assert.ok(fuelOf(mk(2000)) > fuelOf(mk(1)) + (200 * 2000) / COSTS.SCAN_CHARS_PER_UNIT);
   });
 });

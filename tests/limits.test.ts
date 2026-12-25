@@ -110,6 +110,50 @@ describe("fuel", () => {
     assert.equal(vm.state, "idle");
   });
 
+  // Found by experiment B: an instruction that paid for a heap walk and then failed with out-of-memory
+  // reported less fuel than it had spent, so a budget of exactly that much stopped short of the error.
+  const FAILING: Record<string, string> = {
+    "concatenation out of memory": `let s = "ab"\nfor i in 0..20 { s = s + s }`,
+    "join out of memory": `let xs = []\nlet p = "${"j".repeat(500)}"\nfor i in 0..200 { push(xs, p) }\nlet all = []\nfor i in 0..20 { push(all, join(xs, ",")) }`,
+    "type error in a built-in": `let xs = [3, 1, "two"]\nsort(xs)`,
+  };
+  for (const model of ["weighted", "flat"] as const) {
+    for (const [name, src] of Object.entries(FAILING)) {
+      it(`${model}: ${name} fails the same way with exactly the fuel it reported, and runs out of fuel with one unit less`, () => {
+        const opts = { costModel: model, memoryLimit: 1 << 16 };
+        const whole = new VM(compileOk(src), { ...opts, fuel: 10_000_000 }).run();
+        assert.equal(whole.status, "error");
+        const exact = new VM(compileOk(src), { ...opts, fuel: whole.fuelUsed }).run();
+        assert.deepEqual([exact.status, exact.fuelUsed, exact.error?.kind, exact.error?.message], [whole.status, whole.fuelUsed, whole.error?.kind, whole.error?.message]);
+        const short = new VM(compileOk(src), { ...opts, fuel: whole.fuelUsed - 1 }).run();
+        assert.equal(short.status, "out_of_fuel");
+      });
+    }
+  }
+
+  it("does not redo a paused instruction's work until the fuel covers what it was short", () => {
+    // sort() of 3,000 long strings costs about 600,000 units. Fed one unit at a time it is resumed
+    // 600,000 times; each resume must return at once instead of re-checking 3,000 items.
+    // Measured on the development machine: 24 ms with this rule, 1,023 ms without it.
+    const src = `let p = "q"\nfor i in 0..10 { p = p + p }\nlet xs = []\nfor i in 0..3000 { push(xs, p + str((i * 7919) % 3000)) }\nsort(xs)\nreturn len(xs)`;
+    const whole = new VM(compileOk(src), { fuel: 1e9 }).run();
+    const vm = new VM(compileOk(src), { fuel: 1 });
+    const t0 = performance.now();
+    let r = vm.run();
+    let total = r.fuelUsed;
+    let idle = 0;
+    while (r.status === "out_of_fuel") {
+      vm.addFuel(1);
+      r = vm.run();
+      total += r.fuelUsed;
+      if (r.status === "out_of_fuel" && r.fuelUsed === 0) idle++;
+    }
+    const ms = performance.now() - t0;
+    assert.deepEqual([r.status, r.value, total], ["done", 3000, whole.fuelUsed]);
+    assert.ok(idle > 100_000, `expected many resumes that could not pay yet, got ${idle}`);
+    assert.ok(ms < 500, `${total} one-unit slices took ${ms.toFixed(0)} ms`);
+  });
+
   it("starts with zero fuel without running anything", () => {
     const out: string[] = [];
     const vm = new VM(compileOk("use print\nprint(1)"), { fuel: 0, capabilities: testCapabilities(out) });

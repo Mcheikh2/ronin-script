@@ -1,0 +1,14 @@
+// Text: building, splitting, joining and counting words in a map.
+fn run() {
+  let words = []
+  for i in 0..12000 { push(words, "w" + str(i % 97)) }
+  let text = join(words, " ")
+  let counts = {}
+  for w in split(text, " ") { counts[w] = get(counts, w, 0) + 1 }
+  let out = ""
+  for k in keys(counts) {
+    if len(out) < 4000 { out = out + k + ":" + str(counts[k]) + "," }
+  }
+  return len(out) + len(counts)
+}
+return run()

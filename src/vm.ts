@@ -1,5 +1,5 @@
 import { BUILTINS, type BuiltinContext } from "./builtins.ts";
-import { COSTS, linear } from "./costs.ts";
+import { buildCost, COSTS, itemCost, scanCost } from "./costs.ts";
 import {
   type ErrorKind, NEED_FUEL, type RuntimeError, ScriptPanic, type TraceFrame,
 } from "./diagnostics.ts";
@@ -141,6 +141,13 @@ export class VM {
   #state: VMState = "ready";
   #fuel: number;
   #fuelUsed = 0;
+  /**
+   * After an out_of_fuel pause: the fuel the paused instruction needs before it can get further than
+   * where it stopped, and the amount it was short there. A resumed run with less fuel than `#need`
+   * returns at once instead of redoing the instruction's checks (which can be O(n) for a built-in).
+   */
+  #need = 0;
+  #short = 1;
   readonly #weighted: boolean;
   readonly #memoryLimit: number;
   #live = 0;
@@ -186,7 +193,10 @@ export class VM {
     this.#ctx = {
       charge: (units: number): void => {
         if (!this.#weighted || units <= 0) return;
-        if (this.#fuel < units) throw NEED_FUEL;
+        if (this.#fuel < units) {
+          this.#short = units - this.#fuel;
+          throw NEED_FUEL;
+        }
         this.#fuel -= units;
       },
       reserve: (bytes: number): void => {
@@ -434,6 +444,7 @@ export class VM {
     this.#state = "idle";
     this.#skipLine = false;
     this.#pause = null;
+    this.#need = 0;
   }
 
   #roots(): { values: readonly Value[]; length: number }[] {
@@ -459,7 +470,10 @@ export class VM {
     const charge = chargeWalk && this.#weighted;
     if (charge) {
       const cost = this.#walkCost();
-      if (this.#fuel < cost) return false;
+      if (this.#fuel < cost) {
+        this.#short = cost - this.#fuel;
+        return false;
+      }
       this.#fuel -= cost;
     }
     const r = measureReachable(this.#roots(), ++this.#epoch, this.program.stringConstants);
@@ -520,6 +534,10 @@ export class VM {
   }
 
   #loop(): RunResult {
+    // Same outcome as retrying the paused instruction, which would stop at the same check again.
+    if (this.#fuel < this.#need) return { status: "out_of_fuel", fuelUsed: 0 };
+    this.#need = 0;
+    this.#short = 1;
     const before = this.#fuel;
     this.#state = "running";
     this.#pause = null;
@@ -557,6 +575,8 @@ export class VM {
       this.#skipLine = true;
       return { status: "paused", fuelUsed: used, pause: this.#pause! };
     }
+    // Any instruction that stops for fuel needs at least one unit more than it had, so `#short` is at least 1.
+    this.#need = this.#fuel + this.#short;
     return { status: "out_of_fuel", fuelUsed: used };
   }
 
@@ -595,6 +615,10 @@ export class VM {
     let fuel = this.#fuel;
     let f0 = 0;
     let exit = 0;
+    // True while a call that charges this.#fuel directly (a memory reservation, a built-in, a host call)
+    // is running: if it throws, what it charged before throwing stays charged, so the fuel reported
+    // for an error is exactly the budget needed to reach that error.
+    let ext = false;
     try {
       dispatch: for (;;) {
         if (fuel <= 0) {
@@ -642,8 +666,9 @@ export class VM {
               if (len > maxStr) throw concatTooLong(len, maxStr);
               f0 = fuel + 1;
               if (weighted) {
-                const extra = linear(len);
+                const extra = buildCost(len);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel = f0;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -652,12 +677,14 @@ export class VM {
               }
               this.#sp = sp;
               this.#fuel = fuel;
+              ext = true;
               if (!this.#reserve(stringSize(len), true)) {
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
               }
               fuel = this.#fuel;
+              ext = false;
               stack[sp - 2] = a + b;
               sp--;
               pc++;
@@ -714,8 +741,9 @@ export class VM {
             }
             if (typeof a === "string" && typeof b === "string") {
               if (weighted) {
-                const extra = linear(a.length < b.length ? a.length : b.length);
+                const extra = scanCost(a.length < b.length ? a.length : b.length);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel += 1;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -740,8 +768,9 @@ export class VM {
             }
             if (typeof a === "string" && typeof b === "string") {
               if (weighted) {
-                const extra = linear(a.length < b.length ? a.length : b.length);
+                const extra = scanCost(a.length < b.length ? a.length : b.length);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel += 1;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -766,8 +795,9 @@ export class VM {
             }
             if (typeof a === "string" && typeof b === "string") {
               if (weighted) {
-                const extra = linear(a.length < b.length ? a.length : b.length);
+                const extra = scanCost(a.length < b.length ? a.length : b.length);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel += 1;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -792,8 +822,9 @@ export class VM {
             }
             if (typeof a === "string" && typeof b === "string") {
               if (weighted) {
-                const extra = linear(a.length < b.length ? a.length : b.length);
+                const extra = scanCost(a.length < b.length ? a.length : b.length);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel += 1;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -812,8 +843,9 @@ export class VM {
             const a = stack[sp - 2]!;
             if (weighted && typeof a === "string" && typeof b === "string") {
               // Comparing two strings reads their characters.
-              const extra = linear(a.length < b.length ? a.length : b.length);
+              const extra = scanCost(a.length < b.length ? a.length : b.length);
               if (fuel < extra) {
+                this.#short = extra - fuel;
                 fuel += 1;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -830,8 +862,9 @@ export class VM {
             const a = stack[sp - 2]!;
             if (weighted && typeof a === "string" && typeof b === "string") {
               // Comparing two strings reads their characters.
-              const extra = linear(a.length < b.length ? a.length : b.length);
+              const extra = scanCost(a.length < b.length ? a.length : b.length);
               if (fuel < extra) {
+                this.#short = extra - fuel;
                 fuel += 1;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -859,6 +892,7 @@ export class VM {
             if (argc !== p.arity) throw arityError(fnLabel(p), p.arity, argc);
             if (weighted) {
               if (fuel < COSTS.CALL) {
+                this.#short = COSTS.CALL - fuel;
                 fuel += 1;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -940,12 +974,14 @@ export class VM {
                   f0 = fuel + 1;
                   this.#sp = sp;
                   this.#fuel = fuel;
+                  ext = true;
                   if (!this.#reserve(stringSize(1), true)) {
                     fuel = f0;
                     exit = EXIT_FUEL;
                     break dispatch;
                   }
                   fuel = this.#fuel;
+                  ext = false;
                   stack[sp - 2] = obj[i]!;
                   sp--;
                   pc++;
@@ -979,12 +1015,14 @@ export class VM {
                 f0 = fuel + 1;
                 this.#sp = sp;
                 this.#fuel = fuel;
+                ext = true;
                 if (!this.#reserve(SIZE.MAP_ENTRY + stringSize(idx.length), true)) {
                   fuel = f0;
                   exit = EXIT_FUEL;
                   break dispatch;
                 }
                 fuel = this.#fuel;
+                ext = false;
               }
               obj.entries.set(idx, val);
               sp -= 3;
@@ -1015,12 +1053,14 @@ export class VM {
               f0 = fuel + 1;
               this.#sp = sp;
               this.#fuel = fuel;
+              ext = true;
               if (!this.#reserve(SIZE.MAP_ENTRY + stringSize(key.length), true)) {
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
               }
               fuel = this.#fuel;
+              ext = false;
             }
             obj.entries.set(key, val);
             sp -= 2;
@@ -1033,6 +1073,7 @@ export class VM {
             f0 = fuel + 1;
             if (weighted) {
               if (fuel < COSTS.BUILTIN) {
+                this.#short = COSTS.BUILTIN - fuel;
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -1044,6 +1085,7 @@ export class VM {
             const a2 = argc > 2 ? stack[sp - argc + 2]! : null;
             this.#sp = sp;
             this.#fuel = fuel;
+            ext = true;
             let r: Value;
             try {
               r = def.call(this.#ctx, argc, a0, a1, a2);
@@ -1056,6 +1098,7 @@ export class VM {
               throw e;
             }
             fuel = this.#fuel;
+            ext = false;
             sp -= argc;
             stack[sp++] = r;
             pc += 3;
@@ -1092,12 +1135,14 @@ export class VM {
               f0 = fuel + 1;
               this.#sp = sp;
               this.#fuel = fuel;
+              ext = true;
               if (!this.#reserve(stringSize(1), true)) {
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
               }
               fuel = this.#fuel;
+              ext = false;
               stack[base + code[pc + 2]!] = s[i]!;
               stack[h + 1] = i + 1;
               pc += 4;
@@ -1168,12 +1213,14 @@ export class VM {
             f0 = fuel + 1;
             this.#sp = sp;
             this.#fuel = fuel;
+            ext = true;
             if (!this.#reserve(closureSize(n), true)) {
               fuel = f0;
               exit = EXIT_FUEL;
               break dispatch;
             }
             fuel = this.#fuel;
+            ext = false;
             const caps: Value[] = n === 0 ? NO_CAPTURES : new Array<Value>(n);
             for (let i = 0; i < n; i++) {
               const s = srcs[i]!;
@@ -1187,8 +1234,9 @@ export class VM {
             const n = code[pc + 1]!;
             f0 = fuel + 1;
             if (weighted) {
-              const extra = linear(n);
+              const extra = itemCost(n);
               if (fuel < extra) {
+                this.#short = extra - fuel;
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -1197,12 +1245,14 @@ export class VM {
             }
             this.#sp = sp;
             this.#fuel = fuel;
+            ext = true;
             if (!this.#reserve(listSize(n), true)) {
               fuel = f0;
               exit = EXIT_FUEL;
               break dispatch;
             }
             fuel = this.#fuel;
+            ext = false;
             const items = stack.slice(sp - n, sp);
             sp -= n;
             stack[sp++] = new RList(items);
@@ -1214,8 +1264,9 @@ export class VM {
             const n = keys.length;
             f0 = fuel + 1;
             if (weighted) {
-              const extra = linear(2 * n);
+              const extra = itemCost(n);
               if (fuel < extra) {
+                this.#short = extra - fuel;
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -1224,12 +1275,14 @@ export class VM {
             }
             this.#sp = sp;
             this.#fuel = fuel;
+            ext = true;
             if (!this.#reserve(mapSize(n), true)) {
               fuel = f0;
               exit = EXIT_FUEL;
               break dispatch;
             }
             fuel = this.#fuel;
+            ext = false;
             const entries = new Map<string, Value>();
             for (let i = 0; i < n; i++) entries.set(keys[i]!, stack[sp - n + i]!);
             sp -= n;
@@ -1252,8 +1305,9 @@ export class VM {
               work += conv.work;
             }
             if (weighted) {
-              const extra = cap.cost - 1 + linear(work);
+              const extra = cap.cost - 1 + itemCost(work);
               if (fuel < extra) {
+                this.#short = extra - fuel;
                 fuel += 1;
                 exit = EXIT_FUEL;
                 break dispatch;
@@ -1262,6 +1316,7 @@ export class VM {
             }
             this.#sp = sp;
             this.#fuel = fuel;
+            ext = true;
             frame.pc = pc;
             this.#frameCount = frameCount;
             let raw: unknown;
@@ -1274,6 +1329,7 @@ export class VM {
             this.#reserve(conv.bytes, false);
             // The host may have added fuel while it ran (addFuel from inside a capability).
             fuel = this.#fuel;
+            ext = false;
             sp -= argc;
             stack[sp++] = conv.value;
             pc += 3;
@@ -1315,8 +1371,9 @@ export class VM {
               const n = v.entries.size;
               f0 = fuel + 1;
               if (weighted) {
-                const extra = linear(n);
+                const extra = itemCost(n);
                 if (fuel < extra) {
+                  this.#short = extra - fuel;
                   fuel = f0;
                   exit = EXIT_FUEL;
                   break dispatch;
@@ -1325,12 +1382,14 @@ export class VM {
               }
               this.#sp = sp;
               this.#fuel = fuel;
+              ext = true;
               if (!this.#reserve(listSize(n), true)) {
                 fuel = f0;
                 exit = EXIT_FUEL;
                 break dispatch;
               }
               fuel = this.#fuel;
+              ext = false;
               stack[h] = new RList([...v.entries.keys()]);
             } else {
               throw iterTypeError(v);
@@ -1370,7 +1429,7 @@ export class VM {
       frame.pc = pc;
       this.#frameCount = frameCount;
       this.#sp = sp;
-      this.#fuel = fuel;
+      if (!ext) this.#fuel = fuel;
       throw e;
     }
     frame.pc = pc;

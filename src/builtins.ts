@@ -1,8 +1,8 @@
 import { ScriptPanic } from "./diagnostics.ts";
-import { linear } from "./costs.ts";
+import { buildCost, COSTS, itemCost, scanCost, shiftCost } from "./costs.ts";
 import { listSize, SIZE, stringSize } from "./memory.ts";
 import type { Rng } from "./rng.ts";
-import { aType, display, RList, RMap, typeName, type Value } from "./values.ts";
+import { aType, display, type DisplayStats, RList, RMap, typeName, type Value } from "./values.ts";
 
 /**
  * What a built-in may ask of the engine running it. A built-in charges fuel for its work and reserves
@@ -128,7 +128,7 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a, b, c) => {
       const xs = list("insert", "first", a);
       const i = seqIndex("insert", b, xs.items.length, true);
-      ctx.charge(linear(xs.items.length - i));
+      ctx.charge(shiftCost(xs.items.length - i));
       ctx.reserve(SIZE.SLOT);
       xs.items.splice(i, 0, c);
       return null;
@@ -139,7 +139,7 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a, b) => {
       const xs = list("remove", "first", a);
       const i = seqIndex("remove", b, xs.items.length, false);
-      ctx.charge(linear(xs.items.length - i));
+      ctx.charge(shiftCost(xs.items.length - i));
       return xs.items.splice(i, 1)[0]!;
     },
   },
@@ -147,7 +147,7 @@ const DEFS: BuiltinDef[] = [
     name: "keys", min: 1, max: 1, signature: "keys(map)", doc: "A new list of the map's keys, in insertion order.",
     call: (ctx, _n, a) => {
       const m = map("keys", "first", a);
-      ctx.charge(linear(m.entries.size));
+      ctx.charge(itemCost(m.entries.size));
       ctx.reserve(listSize(m.entries.size));
       return new RList([...m.entries.keys()]);
     },
@@ -173,8 +173,9 @@ const DEFS: BuiltinDef[] = [
     name: "str", min: 1, max: 1, signature: "str(value)", doc: "Text form of any value.",
     call: (ctx, _n, a) => {
       if (typeof a === "string") return a;
-      const s = display(a, ctx.maxStringLength);
-      ctx.charge(linear(s.length));
+      const stats: DisplayStats = { values: 0, numbers: 0 };
+      const s = display(a, ctx.maxStringLength, false, stats);
+      ctx.charge(buildCost(s.length) + itemCost(stats.values) + COSTS.OBJECT * stats.numbers);
       ctx.reserve(stringSize(s.length));
       return s;
     },
@@ -184,7 +185,7 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a) => {
       if (typeof a === "number") return a;
       const s = str("num", "first", a);
-      ctx.charge(linear(s.length));
+      ctx.charge(buildCost(s.length));
       const t = s.trim();
       if (!/^[+-]?(\d+(\.\d+)?([eE][+-]?\d+)?|0[xX][0-9a-fA-F]+)$/.test(t)) return null;
       const v = t.startsWith("0x") || t.startsWith("0X") ? parseInt(t.slice(2), 16) : Number(t);
@@ -250,7 +251,7 @@ const DEFS: BuiltinDef[] = [
       const from = sliceBound(b, length);
       const to = argc < 3 || c === null ? length : sliceBound(c, length);
       const n = Math.max(0, to - from);
-      ctx.charge(linear(n));
+      ctx.charge(typeof a === "string" ? buildCost(n) : itemCost(n));
       if (typeof a === "string") {
         ctx.reserve(stringSize(n));
         return a.slice(from, Math.max(from, to));
@@ -272,7 +273,7 @@ const DEFS: BuiltinDef[] = [
         total += item.length;
       }
       checkLength(ctx, total, "the joined string");
-      ctx.charge(linear(total + xs.items.length));
+      ctx.charge(buildCost(total) + itemCost(xs.items.length));
       ctx.reserve(stringSize(total));
       return (xs.items as string[]).join(sep);
     },
@@ -283,8 +284,11 @@ const DEFS: BuiltinDef[] = [
       const s = str("split", "first", a);
       const sep = str("split", "second", b);
       if (sep.length === 0) throw new ScriptPanic("value", "split() needs a separator that is not empty");
-      ctx.charge(linear(s.length));
+      // Scanning is cheap; creating each part is not, so the part count is charged after the split
+      // (split has no side effects, so running out of fuel there just retries it later).
+      ctx.charge(buildCost(s.length));
       const parts = s.split(sep);
+      ctx.charge(COSTS.OBJECT * parts.length);
       let bytes = listSize(parts.length);
       for (const p of parts) bytes += stringSize(p.length);
       ctx.reserve(bytes);
@@ -296,11 +300,11 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a, b) => {
       if (typeof a === "string") {
         const needle = str("index_of", "second", b);
-        ctx.charge(linear(a.length + needle.length));
+        ctx.charge(scanCost(a.length + needle.length));
         return a.indexOf(needle);
       }
       const xs = list("index_of", "first", a);
-      ctx.charge(linear(xs.items.length));
+      ctx.charge(itemCost(xs.items.length));
       return xs.items.indexOf(b);
     },
   },
@@ -319,7 +323,8 @@ const DEFS: BuiltinDef[] = [
         }
       }
       // About log2(n) comparisons per item; comparing strings also reads their characters.
-      ctx.charge(linear((n + chars) * Math.max(1, Math.ceil(Math.log2(n + 1)))));
+      const depth = Math.max(1, Math.ceil(Math.log2(n + 1)));
+      ctx.charge(COSTS.COMPARE * n * depth + scanCost(chars * depth));
       xs.items.sort(sortCompare);
       return null;
     },

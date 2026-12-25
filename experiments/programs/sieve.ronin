@@ -1,0 +1,18 @@
+// Sieve of Eratosthenes: list indexing and assignment.
+fn sieve(n) {
+  let flags = []
+  for i in 0..n + 1 { push(flags, true) }
+  let count = 0
+  for i in 2..n + 1 {
+    if flags[i] {
+      count += 1
+      let j = i * i
+      while j <= n {
+        flags[j] = false
+        j += i
+      }
+    }
+  }
+  return count
+}
+return sieve(150000)

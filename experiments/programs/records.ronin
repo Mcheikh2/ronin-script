@@ -1,0 +1,18 @@
+// Records: maps used as structs with field reads and writes, as game entities are.
+fn run() {
+  let entities = []
+  for i in 0..1500 { push(entities, {x: i % 50, y: i % 37, hp: 100, vx: 1, vy: -1}) }
+  for step in 0..40 {
+    for e in entities {
+      e.x += e.vx
+      e.y += e.vy
+      if e.x > 50 or e.x < 0 { e.vx = -e.vx }
+      if e.y > 37 or e.y < 0 { e.vy = -e.vy }
+      e.hp -= 1
+    }
+  }
+  let sum = 0
+  for e in entities { sum += e.x + e.y + e.hp }
+  return sum
+}
+return run()

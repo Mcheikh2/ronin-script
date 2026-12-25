@@ -12,7 +12,7 @@ import { closureSize, listSize, mapSize, SIZE, stringSize } from "./memory.ts";
 import { Rng } from "./rng.ts";
 import type { Span } from "./span.ts";
 import { type Callable, RClosure, RList, RMap, type Value } from "./values.ts";
-import { COSTS, linear } from "./costs.ts";
+import { buildCost, COSTS, itemCost, scanCost } from "./costs.ts";
 import type { CostModel, RunResult } from "./vm.ts";
 
 export interface TreeWalkOptions {
@@ -276,7 +276,7 @@ export class TreeWalker {
         let seq: RList | string;
         if (v instanceof RList || typeof v === "string") seq = v;
         else if (v instanceof RMap) {
-          this.#charge(linear(v.entries.size));
+          this.#charge(itemCost(v.entries.size));
           this.#reserve(listSize(v.entries.size));
           seq = new RList([...v.entries.keys()]);
         } else throw iterTypeError(v);
@@ -420,14 +420,14 @@ export class TreeWalker {
       case "list": {
         const items = e.items.map((x) => this.#evaluate(x, f));
         this.#at = e.span;
-        this.#charge(linear(items.length));
+        this.#charge(itemCost(items.length));
         this.#reserve(listSize(items.length));
         return new RList(items);
       }
       case "map": {
         const values = e.entries.map((x) => this.#evaluate(x.value, f));
         this.#at = e.span;
-        this.#charge(linear(2 * values.length));
+        this.#charge(itemCost(values.length));
         this.#reserve(mapSize(values.length));
         const entries = new Map<string, Value>();
         e.entries.forEach((x, i) => entries.set(x.key, values[i]!));
@@ -441,7 +441,7 @@ export class TreeWalker {
     if (op === "+" && typeof a === "string" && typeof b === "string") {
       const len = a.length + b.length;
       if (len > this.#maxStringLength) throw concatTooLong(len, this.#maxStringLength);
-      this.#charge(linear(len));
+      this.#charge(buildCost(len));
       this.#reserve(stringSize(len));
       return a + b;
     }
@@ -461,7 +461,7 @@ export class TreeWalker {
 
   /** The same charge as the VM for comparing two strings. */
   #chargeStrings(a: Value, b: Value): void {
-    if (typeof a === "string" && typeof b === "string") this.#charge(linear(a.length < b.length ? a.length : b.length));
+    if (typeof a === "string" && typeof b === "string") this.#charge(scanCost(a.length < b.length ? a.length : b.length));
   }
 
   #compare(op: "<" | "<=" | ">" | ">=", a: Value, b: Value): boolean {
@@ -579,7 +579,7 @@ export class TreeWalker {
       work += conv.work;
       return conv.value;
     });
-    this.#charge(cap.cost - 1 + linear(work));
+    this.#charge(cap.cost - 1 + itemCost(work));
     let raw: unknown;
     try {
       raw = cap.fn(...hostArgs);

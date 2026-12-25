@@ -1,0 +1,22 @@
+// A toy agent: each tick it reads its surroundings through the host and answers with a move.
+// The host functions are test stand-ins; this is not Agent Arena's game.
+use sense, act
+let memory = {seen: {}, ticks: 0}
+fn choose(view) {
+  let best = "wait"
+  let bestScore = -1000000
+  for d in ["north", "south", "east", "west"] {
+    let cell = view[d]
+    let score = cell.food * 3 - cell.danger * 5
+    if not has(memory.seen, cell.id) { score += 1 }
+    if score > bestScore {
+      bestScore = score
+      best = d
+    }
+  }
+  memory.seen[view[best].id] = true
+  memory.ticks += 1
+  return best
+}
+for t in 0..3000 { act(choose(sense(t))) }
+return memory.ticks

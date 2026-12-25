@@ -1,0 +1,29 @@
+// Higher-order functions: map, filter and reduce with closures.
+fn map(xs, f) {
+  let out = []
+  for x in xs { push(out, f(x)) }
+  return out
+}
+fn filter(xs, f) {
+  let out = []
+  for x in xs { if f(x) { push(out, x) } }
+  return out
+}
+fn reduce(xs, f, acc) {
+  let a = acc
+  for x in xs { a = f(a, x) }
+  return a
+}
+fn run() {
+  let xs = []
+  for i in 0..10000 { push(xs, i) }
+  let total = 0
+  for r in 0..8 {
+    let k = r
+    let ys = map(xs, fn(x) { return x * 2 + k })
+    let zs = filter(ys, fn(y) { return y % 3 == 0 })
+    total += reduce(zs, fn(a, b) { return a + b }, 0) % 1000
+  }
+  return total
+}
+return run()

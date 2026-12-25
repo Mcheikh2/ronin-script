@@ -1,0 +1,11 @@
+// Nested numeric loops: the interpreter's inner loop with locals and arithmetic.
+fn work() {
+  let total = 0
+  for i in 0..500 {
+    for j in 0..500 {
+      total = (total + i * j + 7) % 1000003
+    }
+  }
+  return total
+}
+return work()
