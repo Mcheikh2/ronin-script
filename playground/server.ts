@@ -10,6 +10,7 @@
 import { createReadStream, existsSync, realpathSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_PORT = 47380;
@@ -119,7 +120,12 @@ export function startServer(root: string, port: number): ReturnType<typeof creat
       res.end();
       return;
     }
-    createReadStream(file).pipe(res);
+    // A file can still fail to open or read after the checks above (removed or locked by another process,
+    // as a rebuild of dist/ can do on Windows): the headers are sent, so the reply can only be cut short. An
+    // unhandled stream error would end the server (found by the 2026-12-25 review).
+    pipeline(createReadStream(file), res, (err) => {
+      if (err) res.destroy();
+    });
   });
   server.listen(port, "127.0.0.1");
   return server;
