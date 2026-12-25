@@ -717,7 +717,9 @@ function renderBytecode(): void {
     frag.append(div);
   }
   bytecodeEl.replaceChildren(frag);
-  if (firstCurrent !== null && !el("panel-bytecode").hidden) firstCurrent.scrollIntoView({ block: "center" });
+  // Scroll the panel only (scrollIntoView would also move the page).
+  const panel = el<HTMLDivElement>("panel-bytecode");
+  if (firstCurrent !== null && !panel.hidden) panel.scrollTop = Math.max(0, firstCurrent.offsetTop - panel.clientHeight / 3);
 }
 
 function renderWorld(s: Session): void {

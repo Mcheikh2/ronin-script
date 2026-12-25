@@ -648,6 +648,7 @@ select {
 }
 
 .panel {
+  position: relative;
   height: calc(100vh - 470px);
   min-height: 300px;
   max-height: 600px;
@@ -827,8 +828,8 @@ select {
 
 .world {
   display: grid;
-  grid-template-columns: repeat(var(--n, 9), 17px);
-  grid-auto-rows: 17px;
+  grid-template-columns: repeat(var(--n, 9), 20px);
+  grid-auto-rows: 20px;
   border: 0.75px solid var(--ink);
 }
 
@@ -845,8 +846,8 @@ select {
 .world .trail::after {
   content: "";
   position: absolute;
-  left: 7px;
-  top: 7px;
+  left: 8px;
+  top: 8px;
   width: 3px;
   height: 3px;
   background: var(--rule);
@@ -855,10 +856,10 @@ select {
 .world .food::after {
   content: "";
   position: absolute;
-  left: 5px;
-  top: 5px;
-  width: 7px;
-  height: 7px;
+  left: 6px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--ink);
 }

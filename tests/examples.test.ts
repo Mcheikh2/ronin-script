@@ -36,7 +36,7 @@ describe("examples", () => {
   it("agent.ronin walks the mock world and eats food", () => {
     const r = runExample("agent.ronin");
     assert.equal(r.result?.status, "done");
-    assert.match(r.out.at(-1) ?? "", /^food eaten: \d+ in 60 turns$/);
+    assert.match(r.out.at(-1) ?? "", /^food eaten: \d+ in 30 turns$/);
   });
 
   it("debugger.ronin stops at its breakpoint on line 10", () => {

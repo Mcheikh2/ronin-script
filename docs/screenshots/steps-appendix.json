@@ -1,0 +1,22 @@
+[
+  {
+    "action": "wait-for",
+    "selector": "#hl .line"
+  },
+  {
+    "action": "wait",
+    "ms": 400
+  },
+  {
+    "action": "eval",
+    "js": "document.querySelector('.appendix').scrollIntoView({block: 'start'})"
+  },
+  {
+    "action": "wait",
+    "ms": 600
+  },
+  {
+    "action": "shot",
+    "out": "docs/screenshots/06-results-appendix.png"
+  }
+]

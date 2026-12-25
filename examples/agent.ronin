@@ -23,7 +23,7 @@ fn choose(view) {
   return best
 }
 
-for turn in 0..60 {
+for turn in 0..30 {
   let view = sense()
   let here = key(view.x, view.y)
   visits[here] = get(visits, here, 0) + 1
@@ -31,4 +31,4 @@ for turn in 0..60 {
   if move == nil { break }
   act(move)
 }
-print("food eaten:", sense().eaten, "in 60 turns")
+print("food eaten:", sense().eaten, "in 30 turns")
