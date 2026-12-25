@@ -41,6 +41,12 @@ export function mapKeyType(key: Value): ScriptPanic {
   return new ScriptPanic("type", `map keys are strings, got ${aType(key)}`, "convert the key with str()");
 }
 
+/** A new map key longer than MAX_KEY_LENGTH (values.ts). */
+export function keyTooLong(length: number, max: number): ScriptPanic {
+  return new ScriptPanic("value", `a map key can be at most ${max} characters long; this one has ${length}`,
+    "use a shorter key, for example a name or a number made into text with str()");
+}
+
 export function keyError(m: RMap, key: string): ScriptPanic {
   const guess = m.entries.size <= 1000 ? suggest(key, m.entries.keys()) : undefined;
   // The key is script data: escape what a terminal would interpret and keep a huge key from flooding the message.

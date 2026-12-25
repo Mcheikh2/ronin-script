@@ -88,6 +88,15 @@ function quote(s: string): string {
   return out + "\"";
 }
 
+/**
+ * Longest map key, in UTF-16 code units. V8 hashes a string longer than 16,383 characters by its length
+ * alone, so long keys of one length all collide and every lookup compares them in full: the 2026-12-25
+ * review measured about 12,000 ns per unit of fuel for lookups among 150 keys of 20,004 characters.
+ * Keys up to this length are hashed by their contents. Both engines, the parser (map literals) and the
+ * host boundary refuse longer keys; looking a longer key up is allowed and simply finds nothing.
+ */
+export const MAX_KEY_LENGTH = 4096;
+
 /** Nesting deeper than this prints as `[...]` or `{...}`, like a cycle. */
 export const DISPLAY_DEPTH = 32;
 
@@ -97,7 +106,16 @@ export interface DisplayStats {
   values: number;
   /** Numbers formatted: the expensive part of turning data into text. */
   numbers: number;
+  /**
+   * Called after each piece of text with the length so far (the counts above are already updated).
+   * Returning true stops `display` with DISPLAY_STOPPED, so that a caller that pays for the work can stop
+   * it as soon as the work done exceeds what it can pay for, instead of after building the whole text.
+   */
+  readonly over?: (length: number) => boolean;
 }
+
+/** Thrown by `display` when `stats.over` returns true. */
+export const DISPLAY_STOPPED: unique symbol = Symbol("display-stopped");
 
 /**
  * Text form of a value, as `str()` and the debugger show it. Strings inside lists and maps are quoted;
@@ -107,12 +125,14 @@ export function display(v: Value, maxLength: number, quoteTop = false, stats?: D
   const parts: string[] = [];
   let length = 0;
   const path = new Set<RList | RMap>();
+  const over = stats?.over;
+  const tooLong = (): ScriptPanic =>
+    new ScriptPanic("string-too-long", `the text form of this value is longer than ${maxLength} characters`);
   const emit = (s: string): void => {
     length += s.length;
-    if (length > maxLength) {
-      throw new ScriptPanic("string-too-long", `the text form of this value is longer than ${maxLength} characters`);
-    }
+    if (length > maxLength) throw tooLong();
     parts.push(s);
+    if (over !== undefined && over(length)) throw DISPLAY_STOPPED;
   };
   const go = (x: Value, depth: number, quoted: boolean): void => {
     if (stats !== undefined) {
@@ -122,7 +142,17 @@ export function display(v: Value, maxLength: number, quoteTop = false, stats?: D
     if (x === null) emit("nil");
     else if (typeof x === "boolean") emit(x ? "true" : "false");
     else if (typeof x === "number") emit(formatNumber(x));
-    else if (typeof x === "string") emit(quoted ? quote(x) : x);
+    else if (typeof x === "string") {
+      if (quoted) {
+        // Quoting copies the string, and its text is at least two characters longer: check both limits
+        // before doing that work, so a long string is neither quoted for nothing nor quoted unpaid.
+        if (length + x.length + 2 > maxLength) throw tooLong();
+        if (over !== undefined && over(length + x.length + 2)) throw DISPLAY_STOPPED;
+        emit(quote(x));
+      } else {
+        emit(x);
+      }
+    }
     else if (x instanceof RList) {
       if (path.has(x) || depth >= DISPLAY_DEPTH) {
         emit("[...]");

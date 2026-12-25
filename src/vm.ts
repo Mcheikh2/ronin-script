@@ -1,5 +1,5 @@
 import { BUILTINS, type BuiltinContext } from "./builtins.ts";
-import { buildCost, COSTS, itemCost, scanCost } from "./costs.ts";
+import { buildCost, COSTS, itemCost, scanCost, stopAt } from "./costs.ts";
 import {
   type ErrorKind, NEED_FUEL, type RuntimeError, ScriptPanic, type TraceFrame,
 } from "./diagnostics.ts";
@@ -13,10 +13,10 @@ import { Rng } from "./rng.ts";
 import type { Span } from "./span.ts";
 import {
   arithError, arityError, callDepthError, compareError, concatTooLong, divisionByZero, fieldError, flooredMod,
-  hostArityError, immutableString, indexError, iterTypeError, keyError, mapKeyType, negError, notCallable, notIndexable,
-  outOfMemory, rangeTypeError, uninitialized,
+  hostArityError, immutableString, indexError, iterTypeError, keyError, keyTooLong, mapKeyType, negError, notCallable,
+  notIndexable, outOfMemory, rangeTypeError, uninitialized,
 } from "./errors.ts";
-import { preview, RClosure, RList, RMap, typeName, type TypeName, type Value } from "./values.ts";
+import { MAX_KEY_LENGTH, preview, RClosure, RList, RMap, typeName, type TypeName, type Value } from "./values.ts";
 
 /** `weighted`: costs grow with the work an instruction does. `flat`: one unit per instruction. */
 export type CostModel = "weighted" | "flat";
@@ -199,6 +199,7 @@ export class VM {
         }
         this.#fuel -= units;
       },
+      affordable: (): number => (this.#weighted ? this.#fuel : Infinity),
       reserve: (bytes: number): void => {
         if (!this.#reserve(bytes, true)) throw NEED_FUEL;
       },
@@ -1012,6 +1013,7 @@ export class VM {
             if (obj instanceof RMap) {
               if (typeof idx !== "string") throw mapKeyType(idx);
               if (!obj.entries.has(idx)) {
+                if (idx.length > MAX_KEY_LENGTH) throw keyTooLong(idx.length, MAX_KEY_LENGTH);
                 f0 = fuel + 1;
                 this.#sp = sp;
                 this.#fuel = fuel;
@@ -1296,14 +1298,28 @@ export class VM {
             if (argc < cap.min || argc > cap.max) throw hostArityError(cap.name, cap.min, cap.max, argc);
             const what = `\`${cap.name}\``;
             // Copy the arguments out first (no side effects), then pay for the call and the copying before
-            // the host runs. If the fuel is short, the copies are dropped and the call is not started.
+            // the host runs. If the fuel is short, the copies are dropped and the call is not started. In the
+            // weighted model the copying stops once its own cost passes stopAt(fuel left) (D-021), so a call the
+            // fuel cannot cover pauses after a bounded amount of copying, needing at least the cost reached.
+            // A copy that is refused (a function, a cycle, a value too big) keeps the copying done charged,
+            // so the fuel reported for the error is the budget that reproduces it (D-015); when the fuel left
+            // cannot pay for that copying, the instruction pauses instead. A pause records only the copying
+            // reached as its shortfall: a lower bound whether the copy would end in the call or a refusal.
             const args: HostValue[] = new Array<HostValue>(argc);
-            let work = 0;
-            for (let i = 0; i < argc; i++) {
-              const conv = toHostCounted(stack[sp - argc + i]!, this.#boundary, what);
-              args[i] = conv.value;
-              work += conv.work;
+            const meter = { work: 0, max: weighted ? stopAt(fuel) * COSTS.ITEMS_PER_UNIT : Infinity };
+            try {
+              for (let i = 0; i < argc; i++) args[i] = toHostCounted(stack[sp - argc + i]!, this.#boundary, what, meter);
+            } catch (e) {
+              if (e === NEED_FUEL || (weighted && itemCost(meter.work) > fuel)) {
+                this.#short = itemCost(meter.work) - fuel;
+                fuel += 1;
+                exit = EXIT_FUEL;
+                break dispatch;
+              }
+              if (weighted) fuel -= itemCost(meter.work);
+              throw e;
             }
+            const work = meter.work;
             if (weighted) {
               const extra = cap.cost - 1 + itemCost(work);
               if (fuel < extra) {

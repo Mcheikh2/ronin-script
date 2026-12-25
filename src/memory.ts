@@ -29,6 +29,19 @@ export function closureSize(captures: number): number {
   return SIZE.CLOSURE_HEADER + SIZE.SLOT * captures;
 }
 
+/**
+ * Strings up to this many characters are counted once per distinct value; longer strings once per
+ * reference. JavaScript strings have no identity a script engine can see, so two equal strings may be one
+ * object in the host's heap or two separate copies. Counting every equal string once let a script keep any
+ * number of separate copies of one long string under a small limit (the 2026-12-25 review measured 600 MiB
+ * of real heap under an 8 MiB limit). Counting long strings per reference is an upper bound of the real
+ * heap; it over-counts a long string held in several places, which can only make a script fail sooner.
+ * Short strings stay counted once per value, so names, keys and tags shared by many lists and maps cost
+ * nothing extra; separate copies of them cost the host at most a small constant factor more than the
+ * model (docs/RESULTS.md, experiment C).
+ */
+export const SHARED_STRING_MAX = 16;
+
 /** One root set: `values[0..length)`. */
 export interface RootRange {
   readonly values: readonly Value[];
@@ -44,8 +57,11 @@ export interface WalkResult {
 
 /**
  * Exact reachable size in the model. Iterative (no host recursion), marks objects with `epoch` so
- * shared and cyclic data count once, and counts each distinct string value once. Strings that are
- * program constants belong to the program, not to the script's data, and are skipped.
+ * shared and cyclic data count once. A string longer than SHARED_STRING_MAX characters counts once per
+ * reference; a shorter one counts once per distinct value, and not at all when it equals a program
+ * constant (constants belong to the program, not to the script's data). Long strings never enter the
+ * Set: V8 hashes a string longer than 16,383 characters by its length alone, so a Set of many long
+ * strings of one length would compare them in full against each other.
  */
 export function measureReachable(roots: readonly RootRange[], epoch: number, constants: ReadonlySet<string>): WalkResult {
   const strings = new Set<string>();
@@ -54,7 +70,10 @@ export function measureReachable(roots: readonly RootRange[], epoch: number, con
   let work = 0;
   const visit = (v: Value): void => {
     if (typeof v === "string") {
-      if (!constants.has(v) && !strings.has(v)) {
+      if (v.length > SHARED_STRING_MAX) {
+        bytes += stringSize(v.length);
+        work++;
+      } else if (!constants.has(v) && !strings.has(v)) {
         strings.add(v);
         bytes += stringSize(v.length);
         work++;

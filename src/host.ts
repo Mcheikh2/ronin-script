@@ -1,7 +1,7 @@
-import { type Diagnostic, printable, ScriptPanic, suggest } from "./diagnostics.ts";
+import { type Diagnostic, NEED_FUEL, printable, ScriptPanic, suggest } from "./diagnostics.ts";
 import type { ImportInfo } from "./program.ts";
 import { listSize, mapSize, stringSize } from "./memory.ts";
-import { RClosure, RList, RMap, type Value } from "./values.ts";
+import { MAX_KEY_LENGTH, RClosure, RList, RMap, type Value } from "./values.ts";
 
 /** Plain data that crosses the boundary between a script and its host. Always a fresh copy. */
 export type HostValue = null | boolean | number | string | HostValue[] | { [key: string]: HostValue };
@@ -28,16 +28,26 @@ export interface BoundaryLimits {
 
 /** Copy a script value out to the host. Functions, cycles, deep nesting and oversize values are refused. */
 export function toHost(v: Value, limits: BoundaryLimits, what: string): HostValue {
-  return toHostCounted(v, limits, what).value;
+  return toHostCounted(v, limits, what, { work: 0, max: Infinity });
 }
 
-/** `toHost`, also returning the number of values it visited: the work the VM charges fuel for. */
-export function toHostCounted(v: Value, limits: BoundaryLimits, what: string): { value: HostValue; work: number } {
+/** Counts the values a copy visits: the work an engine charges fuel for. */
+export interface CopyMeter {
+  work: number;
+  /** The copy throws `NEED_FUEL` as soon as `work` passes this: the most work the fuel left can pay for. */
+  readonly max: number;
+}
+
+/**
+ * `toHost`, adding the number of values it visits to `meter.work`. It stops with `NEED_FUEL` as soon as
+ * the work passes `meter.max`, so an engine never copies much more than the fuel left would pay for, and
+ * `meter.work` still holds the work done when a refusal (a function, a cycle, a value too big) is thrown.
+ */
+export function toHostCounted(v: Value, limits: BoundaryLimits, what: string, meter: CopyMeter): HostValue {
   let bytes = 0;
-  let work = 0;
   const path = new Set<RList | RMap>();
   const go = (x: Value, depth: number): HostValue => {
-    work++;
+    if (++meter.work > meter.max) throw NEED_FUEL;
     if (x === null || typeof x === "boolean" || typeof x === "number") return x;
     if (typeof x === "string") {
       bytes += stringSize(x.length);
@@ -70,8 +80,7 @@ export function toHostCounted(v: Value, limits: BoundaryLimits, what: string): {
     path.delete(x);
     return out;
   };
-  const value = go(v, 0);
-  return { value, work };
+  return go(v, 0);
 }
 
 function tooBig(what: string, max: number): ScriptPanic {
@@ -116,6 +125,11 @@ export function fromHost(v: unknown, limits: BoundaryLimits, what: string): Conv
       return x;
     }
     if (typeof x !== "object") throw new ScriptPanic("host", `${what} returned ${describeHostValue(x)}, which a script cannot hold`);
+    if (x instanceof Promise) {
+      // An async capability. Mark its promise handled: a rejection nobody handles ends a Node process.
+      Promise.prototype.then.call(x, undefined, () => {});
+      throw new ScriptPanic("host", `${what} returned a Promise; a capability must return its result synchronously`);
+    }
     if (depth >= limits.maxDepth) throw new ScriptPanic("host", `${what} returned data nested more than ${limits.maxDepth} levels deep`);
     if (path.has(x)) throw new ScriptPanic("host", `${what} returned data that contains itself`);
     path.add(x);
@@ -139,7 +153,11 @@ export function fromHost(v: unknown, limits: BoundaryLimits, what: string): Conv
       if (bytes > limits.maxBytes) throw new ScriptPanic("value", `${what} returned more than ${limits.maxBytes} bytes of data`);
       const entries = new Map<string, Value>();
       for (const k of keys) {
+        if (k.length > MAX_KEY_LENGTH) {
+          throw new ScriptPanic("host", `${what} returned a map key of ${k.length} characters; the limit is ${MAX_KEY_LENGTH}`);
+        }
         bytes += stringSize(k.length);
+        if (bytes > limits.maxBytes) throw new ScriptPanic("value", `${what} returned more than ${limits.maxBytes} bytes of data`);
         entries.set(k, go((x as Record<string, unknown>)[k], depth + 1));
       }
       out = new RMap(entries);

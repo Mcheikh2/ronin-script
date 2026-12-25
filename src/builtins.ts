@@ -1,17 +1,24 @@
 import { ScriptPanic } from "./diagnostics.ts";
-import { buildCost, COSTS, itemCost, scanCost, shiftCost } from "./costs.ts";
+import { buildCost, COSTS, itemCost, NATIVE_SEARCH_MAX, scanCost, searchCost, shiftCost, stopAt } from "./costs.ts";
 import { listSize, SIZE, stringSize } from "./memory.ts";
 import type { Rng } from "./rng.ts";
-import { aType, display, type DisplayStats, RList, RMap, typeName, type Value } from "./values.ts";
+import { aType, display, DISPLAY_STOPPED, type DisplayStats, RList, RMap, typeName, type Value } from "./values.ts";
 
 /**
  * What a built-in may ask of the engine running it. A built-in charges fuel for its work and reserves
  * memory for what it creates *before* it changes anything a script can see, so that an engine can undo
- * the whole call when the fuel left cannot pay for it.
+ * the whole call when the fuel left cannot pay for it. Work whose cost is known only while it is done
+ * (the text of `str`, the parts of `split`) is stopped once its cost passes `stopAt(fuel left)`, so the
+ * host never does more than about twice the unpaid work the fuel left would buy (D-021).
  */
 export interface BuiltinContext {
   /** Charge extra fuel for work that grows with the input. May throw `NEED_FUEL`. */
   charge(units: number): void;
+  /**
+   * The most fuel `charge` can still take without throwing `NEED_FUEL` (`Infinity` when work is not
+   * charged, as in the flat cost model).
+   */
+  affordable(): number;
   /** Account bytes about to be allocated. May throw `NEED_FUEL` or an `out-of-memory` panic. */
   reserve(bytes: number): void;
   readonly rng: Rng;
@@ -96,6 +103,51 @@ function sortCompare(a: Value, b: Value): number {
 
 // ----- the table -------------------------------------------------------------------------------
 
+/**
+ * Finds a needle in a text in time linear in the text, whatever the needle: `text.indexOf(needle, from)`.
+ * Needles of up to NATIVE_SEARCH_MAX characters are searched by V8, which is linear for them; longer ones
+ * by Knuth-Morris-Pratt, because V8's own search can take text length x needle length for them (D-022).
+ */
+export class Finder {
+  readonly #needle: string;
+  readonly #table: Int32Array | null;
+
+  constructor(needle: string) {
+    this.#needle = needle;
+    this.#table = needle.length > NATIVE_SEARCH_MAX ? failureTable(needle) : null;
+  }
+
+  /** Position of the first match at or after `from` (0 <= from <= text.length), or -1. */
+  find(text: string, from: number): number {
+    const p = this.#needle;
+    const t = this.#table;
+    if (t === null) return text.indexOf(p, from);
+    const m = p.length;
+    let k = 0;
+    for (let i = from; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      while (k > 0 && p.charCodeAt(k) !== c) k = t[k - 1]!;
+      if (p.charCodeAt(k) === c) {
+        k++;
+        if (k === m) return i - m + 1;
+      }
+    }
+    return -1;
+  }
+}
+
+/** For each prefix of `p`, the length of its longest proper prefix that is also its suffix. */
+function failureTable(p: string): Int32Array {
+  const t = new Int32Array(p.length);
+  for (let i = 1, k = 0; i < p.length; i++) {
+    const c = p.charCodeAt(i);
+    while (k > 0 && p.charCodeAt(k) !== c) k = t[k - 1]!;
+    if (p.charCodeAt(k) === c) k++;
+    t[i] = k;
+  }
+  return t;
+}
+
 const DEFS: BuiltinDef[] = [
   {
     name: "len", min: 1, max: 1, signature: "len(x)", doc: "Number of items in a list or map, or characters in a string.",
@@ -173,8 +225,25 @@ const DEFS: BuiltinDef[] = [
     name: "str", min: 1, max: 1, signature: "str(value)", doc: "Text form of any value.",
     call: (ctx, _n, a) => {
       if (typeof a === "string") return a;
-      const stats: DisplayStats = { values: 0, numbers: 0 };
-      const s = display(a, ctx.maxStringLength, false, stats);
+      // The cost is known only as the text is built (shared sub-lists can make the text far longer than
+      // the value's size), so the text is built against the fuel left and stops once the work done passes
+      // stopAt(fuel left); the charge below then pauses the engine before the instruction, needing at least
+      // the cost reached (D-021). A finished text is charged exactly what it was charged before this check.
+      const limit = stopAt(ctx.affordable());
+      let cost = 0;
+      const stats: DisplayStats = {
+        values: 0, numbers: 0,
+        over: (length) => (cost = buildCost(length) + itemCost(stats.values) + COSTS.OBJECT * stats.numbers) > limit,
+      };
+      let s: string;
+      try {
+        s = display(a, ctx.maxStringLength, false, stats);
+      } catch (e) {
+        // Stopped for fuel: this charge exceeds the fuel left and pauses the engine. Too long: the work
+        // done before the error stays charged, so the error's fuel reproduces it (D-015).
+        if (e === DISPLAY_STOPPED || (e instanceof ScriptPanic && e.kind === "string-too-long")) ctx.charge(cost);
+        throw e;
+      }
       ctx.charge(buildCost(s.length) + itemCost(stats.values) + COSTS.OBJECT * stats.numbers);
       ctx.reserve(stringSize(s.length));
       return s;
@@ -284,10 +353,22 @@ const DEFS: BuiltinDef[] = [
       const s = str("split", "first", a);
       const sep = str("split", "second", b);
       if (sep.length === 0) throw new ScriptPanic("value", "split() needs a separator that is not empty");
-      // Scanning is cheap; creating each part is not, so the part count is charged after the split
-      // (split has no side effects, so running out of fuel there just retries it later).
-      ctx.charge(buildCost(s.length));
-      const parts = s.split(sep);
+      // The search is paid for before it runs (D-022). Creating each part costs too, so the parts are paid
+      // for as they are made: once they pass stopAt(fuel left), the charge below (more than the fuel left,
+      // so it always throws) pauses the engine before the instruction (D-021). A finished split is charged
+      // its search and OBJECT per part. Same parts as String.prototype.split with a string separator.
+      ctx.charge(searchCost(s.length, sep.length));
+      const most = Math.floor(stopAt(ctx.affordable()) / COSTS.OBJECT);
+      const finder = new Finder(sep);
+      const parts: string[] = [];
+      let start = 0;
+      for (let at = finder.find(s, 0); at >= 0; at = finder.find(s, start)) {
+        // This separator makes at least two parts: the one before it and the one after it.
+        if (parts.length + 2 > most) ctx.charge(COSTS.OBJECT * (parts.length + 2));
+        parts.push(s.slice(start, at));
+        start = at + sep.length;
+      }
+      parts.push(s.slice(start));
       ctx.charge(COSTS.OBJECT * parts.length);
       let bytes = listSize(parts.length);
       for (const p of parts) bytes += stringSize(p.length);
@@ -300,11 +381,16 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a, b) => {
       if (typeof a === "string") {
         const needle = str("index_of", "second", b);
-        ctx.charge(scanCost(a.length + needle.length));
-        return a.indexOf(needle);
+        ctx.charge(searchCost(a.length, needle.length));
+        return new Finder(needle).find(a, 0);
       }
       const xs = list("index_of", "first", a);
-      ctx.charge(itemCost(xs.items.length));
+      // Comparing a string with an item of the same length reads their characters (as == does).
+      let chars = 0;
+      if (typeof b === "string") {
+        for (const v of xs.items) if (typeof v === "string" && v.length === b.length) chars += b.length;
+      }
+      ctx.charge(itemCost(xs.items.length) + scanCost(chars));
       return xs.items.indexOf(b);
     },
   },

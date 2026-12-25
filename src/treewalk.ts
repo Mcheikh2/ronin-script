@@ -3,16 +3,16 @@ import { BUILTINS, type BuiltinContext } from "./builtins.ts";
 import { type ErrorKind, NEED_FUEL, type RuntimeError, ScriptPanic, type TraceFrame } from "./diagnostics.ts";
 import {
   arithError, arityError, callDepthError, compareError, concatTooLong, divisionByZero, fieldError, flooredMod,
-  hostArityError, immutableString, indexError, iterTypeError, keyError, mapKeyType, negError, normalIndex, notCallable,
-  notIndexable, outOfMemory, rangeTypeError, uninitialized,
+  hostArityError, immutableString, indexError, iterTypeError, keyError, keyTooLong, mapKeyType, negError, normalIndex,
+  notCallable, notIndexable, outOfMemory, rangeTypeError, uninitialized,
 } from "./errors.ts";
 import { type BoundaryLimits, type Capabilities, fromHost, hostErrorMessage, type HostValue, type LinkedCapability, linkCapabilities, toHost, toHostCounted } from "./host.ts";
 import type { Analysis } from "./index.ts";
 import { closureSize, listSize, mapSize, SIZE, stringSize } from "./memory.ts";
 import { Rng } from "./rng.ts";
 import type { Span } from "./span.ts";
-import { type Callable, RClosure, RList, RMap, type Value } from "./values.ts";
-import { buildCost, COSTS, itemCost, scanCost } from "./costs.ts";
+import { type Callable, MAX_KEY_LENGTH, RClosure, RList, RMap, type Value } from "./values.ts";
+import { buildCost, COSTS, itemCost, scanCost, stopAt } from "./costs.ts";
 import type { CostModel, RunResult } from "./vm.ts";
 
 export interface TreeWalkOptions {
@@ -88,6 +88,7 @@ export class TreeWalker {
     const rng = new Rng(options.seed ?? 0);
     this.#ctx = {
       charge: (units: number): void => this.#charge(units),
+      affordable: (): number => (this.#weighted ? Math.max(0, this.#fuel) : Infinity),
       reserve: (bytes: number): void => this.#reserve(bytes),
       rng,
       maxStringLength: this.#maxStringLength,
@@ -507,7 +508,10 @@ export class TreeWalker {
     }
     if (obj instanceof RMap) {
       if (typeof idx !== "string") throw mapKeyType(idx);
-      if (!obj.entries.has(idx)) this.#reserve(SIZE.MAP_ENTRY + stringSize(idx.length));
+      if (!obj.entries.has(idx)) {
+        if (idx.length > MAX_KEY_LENGTH) throw keyTooLong(idx.length, MAX_KEY_LENGTH);
+        this.#reserve(SIZE.MAP_ENTRY + stringSize(idx.length));
+      }
       obj.entries.set(idx, v);
       return;
     }
@@ -573,13 +577,17 @@ export class TreeWalker {
     const cap = this.#caps[t.id]!;
     if (args.length < cap.min || args.length > cap.max) throw hostArityError(cap.name, cap.min, cap.max, args.length);
     const what = `\`${cap.name}\``;
-    let work = 0;
-    const hostArgs = args.map((a) => {
-      const conv = toHostCounted(a, this.#boundary, what);
-      work += conv.work;
-      return conv.value;
-    });
-    this.#charge(cap.cost - 1 + itemCost(work));
+    // As in the VM: copy no more than the fuel left pays for, and keep a refused copy's work charged.
+    const meter = { work: 0, max: this.#weighted ? stopAt(this.#fuel) * COSTS.ITEMS_PER_UNIT : Infinity };
+    let hostArgs: HostValue[];
+    try {
+      hostArgs = args.map((a) => toHostCounted(a, this.#boundary, what, meter));
+    } catch (err) {
+      if (err === NEED_FUEL) throw OUT_OF_FUEL;
+      this.#charge(itemCost(meter.work));
+      throw err;
+    }
+    this.#charge(cap.cost - 1 + itemCost(meter.work));
     let raw: unknown;
     try {
       raw = cap.fn(...hostArgs);

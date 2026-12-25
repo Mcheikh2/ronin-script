@@ -2,6 +2,7 @@ import type * as A from "./ast.ts";
 import { type Diagnostic, printable } from "./diagnostics.ts";
 import { DEFAULT_LEX_LIMITS, KEYWORDS, lex, type LexLimits, type Token, type TokenKind } from "./lexer.ts";
 import type { SourceFile, Span } from "./span.ts";
+import { MAX_KEY_LENGTH } from "./values.ts";
 
 export interface ParseLimits extends LexLimits {
   /** Nested blocks, function bodies and bracketed expressions. */
@@ -487,7 +488,11 @@ class Parser {
       // A keyword is a valid bare key, as it is a valid field name: `{in: 1}` and `m.in`.
       const key = k.kind === "name" || k.kind === "string" ? String(k.value) : k.kind;
       const keySpan = { start: k.start, end: k.end };
-      if (seen.has(key)) this.#fail("duplicate-key", `the key \`${key}\` appears twice in this map`, keySpan);
+      if (key.length > MAX_KEY_LENGTH) {
+        this.#fail("key-too-long", `a map key can be at most ${MAX_KEY_LENGTH} characters long; this one has ${key.length}`, keySpan);
+      }
+      // A string key can hold escaped control characters: show it escaped and cut short.
+      if (seen.has(key)) this.#fail("duplicate-key", `the key \`${printable(key, 60)}\` appears twice in this map`, keySpan);
       seen.add(key);
       this.#expect(":", "`:` after the key");
       const value = this.#expr(0);

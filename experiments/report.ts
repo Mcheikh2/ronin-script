@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import { NATIVE_SEARCH_MAX } from "../src/costs.ts";
 import { COSTS, SIZE } from "../src/index.ts";
 import type { ThroughputResult } from "./a-throughput.ts";
 import type { ExactnessResult } from "./b-fuel-exact.ts";
@@ -181,8 +182,9 @@ ${e.violationCount === 0 ? "No violations." : `Violations (first ten of ${e.viol
 
 **Why it holds.** Every instruction checks its whole cost before doing anything; an instruction whose cost is larger than the fuel
 left does not start, and the program counter stays on it (see [docs/EXPLANATION.md](EXPLANATION.md)). Built-ins that do work proportional
-to their input compute that cost before they start. A heap walk is charged its worst case before it begins, so the charge does not
-depend on what the walk finds.
+to their input compute that cost before they start; the three whose cost is known only while they work (\`str\`, \`split\` and the copies
+made for a capability call) stop once their work passes twice the fuel left and pause before the instruction (D-021). A heap walk is
+charged its worst case before it begins, so the charge does not depend on what the walk finds.
 
 ## 3. Fuel as time
 
@@ -192,8 +194,10 @@ per-frame budget.
 **Method.** [experiments/f-fuel-time.ts](../experiments/f-fuel-time.ts). For every program, wall time divided by the fuel it used, under
 the flat model (one unit per instruction) and the weighted model (the default: [src/costs.ts](../src/costs.ts)). Median of ${ft.runs} runs after
 one warm-up run. The adversarial programs ([experiments/lib/adversarial.ts](../experiments/lib/adversarial.ts)) are written to make
-one instruction or built-in do as much work as possible. **The weighted model's divisors were chosen while looking at the
-benchmark and adversarial programs**, so those rows are not an independent test of it. The validation set is ${ft.validation.programs} generated
+one instruction or built-in do as much work as possible; the ones named \`review-...\` were added by the independent review of 2026-12-25
+([VERIFICATION.md](../VERIFICATION.md)) for the attacks it found and fixed (D-020 to D-024); VERIFICATION.md gives their times before and after.
+**The weighted model's divisors were chosen while looking at the benchmark and adversarial programs** (the string-search ones by the
+review, while measuring the search cases), so those rows are not an independent test of it. The validation set is ${ft.validation.programs} generated
 programs (seeds ${ft.validation.seeds[0]} to ${ft.validation.seeds[1]}, those that finish and use at least 2,000 units), which were not looked at
 when the costs were chosen; each sample repeats the program until at least ${ft.validation.minMsPerSample} ms have passed.
 
@@ -216,7 +220,7 @@ ${table(["set", "min", "median", "p95", "max", "max / median"], [
 
 Worst measured time for one million units: **${n0(ft.worstMsPerMillion.flat)} ms** with the flat model, **${n1(ft.worstMsPerMillion.weighted)} ms** with the weighted
 model. Cost constants in force: \`CALL\` ${COSTS.CALL}, \`HOST_CALL\` ${COSTS.HOST_CALL}, one unit per ${COSTS.BUILD_CHARS_PER_UNIT} characters built,
-per ${COSTS.SCAN_CHARS_PER_UNIT} characters scanned, per ${COSTS.ITEMS_PER_UNIT} items copied, per ${COSTS.SHIFT_PER_UNIT} slots shifted, ${COSTS.OBJECT} per object made by \`split\` or \`str\`, ${COSTS.COMPARE} per comparison in \`sort\`.
+per ${COSTS.SCAN_CHARS_PER_UNIT} characters compared, per ${COSTS.SEARCH_CHARS_PER_UNIT} characters searched (per ${COSTS.LONG_SEARCH_CHARS_PER_UNIT} for needles over ${NATIVE_SEARCH_MAX} characters), per ${COSTS.ITEMS_PER_UNIT} items copied, per ${COSTS.SHIFT_PER_UNIT} slots shifted, ${COSTS.OBJECT} per object made by \`split\` or \`str\`, ${COSTS.COMPARE} per comparison in \`sort\`.
 
 What a capability call adds to a loop iteration, beyond the loop itself (200,000 calls, median of 5 timings; the host
 function itself does nothing):

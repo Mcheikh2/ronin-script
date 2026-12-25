@@ -45,11 +45,12 @@ describe("messages never carry raw control characters or unbounded text", () => 
   });
 
   it("a huge missing key gives a short message, quickly (no suggestion search over huge keys)", () => {
+    // Keys are at most 4,096 characters (review 2026-12-25); a huge key can still be looked up.
     const src = `let a = "x"
 for i in 0..17 { a = a + a }
 let m = {}
-m[a + "1"] = 1
-m[a + "2"] = 2
+m[slice(a, 0, 4000) + "1"] = 1
+m[slice(a, 0, 4000) + "2"] = 2
 let x = m[a + "3"]`;
     const start = performance.now();
     const r = new VM(compileOk(src), { fuel: 1e9 }).run();
