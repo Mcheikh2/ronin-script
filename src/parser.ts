@@ -1,5 +1,5 @@
 import type * as A from "./ast.ts";
-import type { Diagnostic } from "./diagnostics.ts";
+import { type Diagnostic, printable } from "./diagnostics.ts";
 import { DEFAULT_LEX_LIMITS, KEYWORDS, lex, type LexLimits, type Token, type TokenKind } from "./lexer.ts";
 import type { SourceFile, Span } from "./span.ts";
 
@@ -52,7 +52,7 @@ function describe(t: Token): string {
   switch (t.kind) {
     case "eof": return "the end of the script";
     case ";": return t.implicit ? "the end of the line" : "`;`";
-    case "name": return `the name \`${String(t.value)}\``;
+    case "name": return `the name \`${printable(String(t.value), 40)}\``;
     case "number": return `the number ${String(t.value)}`;
     case "string": return "a string";
     default: return `\`${t.kind}\``;
@@ -103,8 +103,9 @@ class Parser {
   }
 
   #spanOf(t: Token): Span {
-    // Implicit semicolons and end of file have zero width; widen them so a caret shows.
-    return t.start === t.end ? { start: t.start, end: t.start + 1 } : { start: t.start, end: t.end };
+    // Zero-width tokens (implicit semicolons, the end of the script) keep their zero width: the code
+    // frame still draws one caret, and the span never reaches past the end of the source.
+    return { start: t.start, end: t.end };
   }
 
   #skipSemicolons(): void {
@@ -480,10 +481,11 @@ class Parser {
       this.#skipImplicitSemicolons();
       if (this.#at("}")) break;
       const k = this.#next();
-      if (k.kind !== "name" && k.kind !== "string") {
+      if (k.kind !== "name" && k.kind !== "string" && !KEYWORD_KINDS.has(k.kind)) {
         this.#fail("expected-token", `expected a key (a name or a string), found ${describe(k)}`, this.#spanOf(k));
       }
-      const key = String(k.value);
+      // A keyword is a valid bare key, as it is a valid field name: `{in: 1}` and `m.in`.
+      const key = k.kind === "name" || k.kind === "string" ? String(k.value) : k.kind;
       const keySpan = { start: k.start, end: k.end };
       if (seen.has(key)) this.#fail("duplicate-key", `the key \`${key}\` appears twice in this map`, keySpan);
       seen.add(key);

@@ -1,4 +1,4 @@
-import type { Diagnostic } from "./diagnostics.ts";
+import { type Diagnostic, isUnsafeChar, printable } from "./diagnostics.ts";
 import type { SourceFile } from "./span.ts";
 
 export const KEYWORDS = [
@@ -28,9 +28,11 @@ export interface Token {
 export interface LexLimits {
   readonly maxSourceLength: number;
   readonly maxTokens: number;
+  /** Longest name; also keeps names in messages short. */
+  readonly maxNameLength: number;
 }
 
-export const DEFAULT_LEX_LIMITS: LexLimits = { maxSourceLength: 1_000_000, maxTokens: 250_000 };
+export const DEFAULT_LEX_LIMITS: LexLimits = { maxSourceLength: 1_000_000, maxTokens: 250_000, maxNameLength: 128 };
 
 export type LexResult =
   | { readonly ok: true; readonly tokens: readonly Token[] }
@@ -82,8 +84,19 @@ function isIdentPart(c: number): boolean {
 function describeChar(text: string, at: number): string {
   const cp = text.codePointAt(at) ?? 0;
   const hex = cp.toString(16).toUpperCase().padStart(4, "0");
-  const shown = cp < 32 || cp === 127 ? "" : `'${String.fromCodePoint(cp)}' `;
+  const lone = cp >= 0xd800 && cp <= 0xdfff;
+  const shown = cp <= 0xffff && (isUnsafeChar(cp) || lone) ? "" : `'${String.fromCodePoint(cp)}' `;
   return `${shown}(U+${hex})`;
+}
+
+/**
+ * Characters refused even inside strings and comments, where they could make the source display
+ * differently from what it means: controls other than tab and line breaks, and the bidirectional
+ * embedding, override and isolate controls of "Trojan Source" (CVE-2021-42574). A string can still
+ * contain them through escapes such as \u{202e}.
+ */
+function isRefusedInText(c: number): boolean {
+  return (c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 0x7f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069);
 }
 
 /** Split source text into tokens. Linear time, no regular expressions on the hot path. */
@@ -94,6 +107,11 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
     ok: false,
     diagnostic: { phase: "lex", code, message, span: { start, end }, ...(hint !== undefined ? { hint } : {}) },
   });
+  const refused = (at: number, hint: string): LexResult =>
+    fail("unsafe-character", `the invisible or control character ${describeChar(text, at)} is not allowed here`, at, at + 1, hint);
+  const loneCR = (at: number): LexResult =>
+    fail("unsafe-character", "a carriage return (U+000D) that is not part of a line break", at, at + 1,
+      "use \\n line breaks, or \\r\\n");
   if (n > limits.maxSourceLength) {
     return fail(
       "source-too-long",
@@ -124,12 +142,23 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
       i++;
       continue;
     }
-    if (c === 32 || c === 9 || c === 13) {
+    if (c === 32 || c === 9) {
+      i++;
+      continue;
+    }
+    if (c === 13) {
+      // A carriage return is only accepted as part of a CRLF line break: on its own it can hide text in a terminal.
+      if (text.charCodeAt(i + 1) !== 10) return loneCR(i);
       i++;
       continue;
     }
     if (c === 47 && text.charCodeAt(i + 1) === 47) {
-      while (i < n && text.charCodeAt(i) !== 10) i++;
+      for (; i < n; i++) {
+        const k = text.charCodeAt(i);
+        if (k === 10) break;
+        if (k === 13 && text.charCodeAt(i + 1) !== 10) return loneCR(i);
+        if (isRefusedInText(k)) return refused(i, "remove it from the comment");
+      }
       continue;
     }
     const start = i;
@@ -172,6 +201,9 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
     }
     if (isIdentStart(c)) {
       while (i < n && isIdentPart(text.charCodeAt(i))) i++;
+      if (i - start > limits.maxNameLength) {
+        return fail("name-too-long", `this name is ${i - start} characters long; the limit is ${limits.maxNameLength}`, start, i);
+      }
       const word = text.slice(start, i);
       if (KEYWORD_SET.has(word)) tokens.push({ kind: word as Keyword, start, end: i, value: null, implicit: false });
       else tokens.push({ kind: "name", start, end: i, value: word, implicit: false });
@@ -190,6 +222,8 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
         }
         const ch = text.charCodeAt(i);
         if (ch === 34) break;
+        if (ch === 13 && text.charCodeAt(i + 1) !== 10) return loneCR(i);
+        if (isRefusedInText(ch)) return refused(i, `write it as the escape \\u{${ch.toString(16)}} if the string needs it`);
         if (ch === 92) {
           value += text.slice(chunk, i);
           const esc = text.charCodeAt(i + 1);
@@ -215,7 +249,7 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
             chunk = i;
             continue;
           } else {
-            const shown = i + 1 < n ? text.slice(i, i + 2) : "\\";
+            const shown = printable(i + 1 < n ? text.slice(i, i + 2) : "\\", 4);
             return fail("bad-escape", `unknown escape \`${shown}\``, i, Math.min(i + 2, n),
               "known escapes: \\n \\t \\r \\0 \\\\ \\\" \\u{...}");
           }
@@ -246,7 +280,7 @@ export function lex(source: SourceFile, limits: LexLimits = DEFAULT_LEX_LIMITS):
     }
     const pair = text.slice(i, i + 2);
     const hint = FOREIGN_HINTS.get(pair) ?? FOREIGN_HINTS.get(text[i]!);
-    const width = FOREIGN_HINTS.has(pair) ? 2 : (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
+    const width = pair.length === 2 && FOREIGN_HINTS.has(pair) ? 2 : (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
     return fail("unexpected-character", `unexpected character ${describeChar(text, i)}`, i, i + width, hint);
   }
   endStatementAt(n);

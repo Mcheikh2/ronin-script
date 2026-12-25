@@ -84,6 +84,32 @@ export class CompileError extends Error {
   }
 }
 
+/**
+ * Characters that must never reach a terminal or a log as they are: C0 and C1 controls, DEL, line and
+ * paragraph separators, and the invisible formatting and bidirectional controls that can make text
+ * display differently from what it is ("Trojan Source", CVE-2021-42574).
+ */
+export function isUnsafeChar(c: number): boolean {
+  return c < 32 || (c >= 0x7f && c <= 0x9f) || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e)
+    || (c >= 0x2060 && c <= 0x206f) || c === 0xfeff;
+}
+
+/** Text safe to show in a message: unsafe characters escaped as \u{...}, cut to `max` characters. */
+export function printable(text: string, max = 80): string {
+  let out = "";
+  let n = Math.min(text.length, max);
+  // Do not cut a surrogate pair in half.
+  if (n < text.length && n > 0 && (text.charCodeAt(n - 1) & 0xfc00) === 0xd800) n--;
+  for (let i = 0; i < n; i++) {
+    const c = text.charCodeAt(i);
+    out += isUnsafeChar(c) ? `\\u{${c.toString(16)}}` : text[i];
+  }
+  return text.length > max ? `${out}...` : out;
+}
+
+/** Longest source line shown in a code frame; longer lines are shown as a window around the span. */
+const FRAME_WIDTH = 120;
+
 interface FrameInput {
   readonly title: string;
   readonly span: Span;
@@ -98,11 +124,30 @@ function renderFrame(source: SourceFile, input: FrameInput): string {
   const end = source.lineCol(endOffset);
   const lineNo = String(start.line);
   const pad = " ".repeat(lineNo.length);
-  const text = source.lineText(start.line).replace(/\t/g, " ");
-  const caretStart = start.col - 1;
-  let caretLen: number;
-  if (end.line === start.line) caretLen = Math.max(1, end.col - start.col + 1);
-  else caretLen = Math.max(1, text.length - caretStart);
+  const raw = source.lineText(start.line);
+  let caretStart = start.col - 1;
+  let caretLen = end.line === start.line ? Math.max(1, end.col - start.col + 1) : Math.max(1, raw.length - caretStart);
+  // A long line (minified code) is shown as a window around the start of the span.
+  let from = 0;
+  let prefix = "";
+  let suffix = "";
+  if (raw.length > FRAME_WIDTH) {
+    from = Math.max(0, Math.min(caretStart - 40, raw.length - FRAME_WIDTH));
+    prefix = from > 0 ? "..." : "";
+    suffix = from + FRAME_WIDTH < raw.length ? "..." : "";
+    caretLen = Math.min(caretLen, from + FRAME_WIDTH - caretStart);
+  }
+  // One character in, one character out, so the caret stays aligned: a tab becomes a space and anything
+  // unsafe for a terminal becomes U+FFFD.
+  const visible = raw.slice(from, from + FRAME_WIDTH);
+  let text = prefix;
+  for (let i = 0; i < visible.length; i++) {
+    const c = visible.charCodeAt(i);
+    text += c === 9 ? " " : isUnsafeChar(c) ? "\ufffd" : visible[i];
+  }
+  text += suffix;
+  caretStart = caretStart - from + prefix.length;
+  caretLen = Math.max(1, caretLen);
   const out = [
     input.title,
     `${pad}--> ${source.name}:${start.line}:${start.col}`,
@@ -170,13 +215,17 @@ export function editDistance(a: string, b: string, max: number): number {
   return prev[b.length]!;
 }
 
+/** Names longer than this get no suggestion, which keeps `suggest` cheap on hostile input. */
+const SUGGEST_MAX_LENGTH = 64;
+
 /** The closest candidate to `name`, if one is close enough to be a likely typo. */
 export function suggest(name: string, candidates: Iterable<string>): string | undefined {
+  if (name.length > SUGGEST_MAX_LENGTH) return undefined;
   const max = name.length <= 3 ? 1 : name.length <= 6 ? 2 : 3;
   let best: string | undefined;
   let bestDist = max + 1;
   for (const c of candidates) {
-    if (c === name) continue;
+    if (c === name || c.length > SUGGEST_MAX_LENGTH) continue;
     const d = editDistance(name, c, max);
     if (d < bestDist || (d === bestDist && best !== undefined && c < best)) {
       best = c;

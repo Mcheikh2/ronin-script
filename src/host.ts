@@ -1,4 +1,4 @@
-import { type Diagnostic, ScriptPanic, suggest } from "./diagnostics.ts";
+import { type Diagnostic, printable, ScriptPanic, suggest } from "./diagnostics.ts";
 import type { ImportInfo } from "./program.ts";
 import { listSize, mapSize, stringSize } from "./memory.ts";
 import { RClosure, RList, RMap, type Value } from "./values.ts";
@@ -10,9 +10,9 @@ export type HostValue = null | boolean | number | string | HostValue[] | { [key:
 export interface Capability {
   /** Receives converted copies of the script's arguments; returns plain data (or nothing, meaning nil). */
   readonly fn: (...args: HostValue[]) => unknown;
-  /** Exact argument count, or `[min, max]`. Default: 0 to 16. */
+  /** Exact argument count, or `[min, max]` (whole numbers, at most 64). Default: 0 to 16. */
   readonly arity?: number | readonly [number, number];
-  /** Fuel charged for each call in the weighted cost model (default 10, at least 1). */
+  /** Fuel charged for each call in the weighted cost model: a finite number >= 1 (default 10). */
   readonly cost?: number;
 }
 
@@ -28,9 +28,16 @@ export interface BoundaryLimits {
 
 /** Copy a script value out to the host. Functions, cycles, deep nesting and oversize values are refused. */
 export function toHost(v: Value, limits: BoundaryLimits, what: string): HostValue {
+  return toHostCounted(v, limits, what).value;
+}
+
+/** `toHost`, also returning the number of values it visited: the work the VM charges fuel for. */
+export function toHostCounted(v: Value, limits: BoundaryLimits, what: string): { value: HostValue; work: number } {
   let bytes = 0;
+  let work = 0;
   const path = new Set<RList | RMap>();
   const go = (x: Value, depth: number): HostValue => {
+    work++;
     if (x === null || typeof x === "boolean" || typeof x === "number") return x;
     if (typeof x === "string") {
       bytes += stringSize(x.length);
@@ -63,7 +70,8 @@ export function toHost(v: Value, limits: BoundaryLimits, what: string): HostValu
     path.delete(x);
     return out;
   };
-  return go(v, 0);
+  const value = go(v, 0);
+  return { value, work };
 }
 
 function tooBig(what: string, max: number): ScriptPanic {
@@ -113,10 +121,13 @@ export function fromHost(v: unknown, limits: BoundaryLimits, what: string): Conv
     path.add(x);
     let out: Value;
     if (Array.isArray(x)) {
-      bytes += listSize(x.length);
+      // Read the length once and check it: a proxy could report anything.
+      const n: unknown = x.length;
+      if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) throw new ScriptPanic("host", `${what} returned a list with an invalid length`);
+      bytes += listSize(n);
       if (bytes > limits.maxBytes) throw new ScriptPanic("value", `${what} returned more than ${limits.maxBytes} bytes of data`);
-      const items: Value[] = new Array<Value>(x.length);
-      for (let i = 0; i < x.length; i++) items[i] = go(x[i], depth + 1);
+      const items: Value[] = new Array<Value>(n);
+      for (let i = 0; i < n; i++) items[i] = go(x[i], depth + 1);
       out = new RList(items);
     } else {
       const proto: unknown = Object.getPrototypeOf(x);
@@ -136,18 +147,30 @@ export function fromHost(v: unknown, limits: BoundaryLimits, what: string): Conv
     path.delete(x);
     return out;
   };
-  const value = go(v, 0);
+  let value: Value;
+  try {
+    value = go(v, 0);
+  } catch (e) {
+    if (e instanceof ScriptPanic) throw e;
+    // A getter or proxy in the host's data threw while it was being copied.
+    throw new ScriptPanic("host", `could not copy the data from ${what}: ${hostErrorMessage(e)}`);
+  }
   return { value, bytes };
 }
 
 /** Message for an exception thrown by a host function, cleaned of control characters and cut short. */
 export function hostErrorMessage(err: unknown): string {
   let msg: string;
-  if (err instanceof Error) msg = err.message;
-  else if (typeof err === "string") msg = err;
-  else msg = `a thrown value of type ${describeHostValue(err)}`;
-  msg = msg.replace(/[\u0000-\u001f\u007f]/g, " ");
-  return msg.length > 200 ? `${msg.slice(0, 200)}...` : msg;
+  try {
+    if (err instanceof Error) msg = String(err.message);
+    else if (typeof err === "string") msg = err;
+    else msg = `a thrown value of type ${describeHostValue(err)}`;
+  } catch {
+    // The thrown value itself misbehaves (a throwing getter or proxy).
+    msg = "an exception whose message could not be read";
+  }
+  // Escape what a terminal would interpret (ANSI sequences, bidi controls) and cut long messages.
+  return printable(msg, 200);
 }
 
 /** A granted capability, checked and normalised. */
@@ -173,6 +196,9 @@ export class LinkError extends Error {
 /** Default fuel of one capability call in the weighted model. */
 export const DEFAULT_HOST_COST = 10;
 
+/** Most arguments a capability can declare: the parser's limit on arguments of one call. */
+const MAX_HOST_ARGS = 64;
+
 /**
  * Match the script's `use` declarations with what the host grants. Only own properties of `granted`
  * count, so names such as `constructor` or `__proto__` can never reach `Object.prototype`.
@@ -193,12 +219,20 @@ export function linkCapabilities(imports: readonly ImportInfo[], granted: Capabi
       });
       continue;
     }
-    let min = 0;
-    let max = 16;
+    let min: unknown = 0;
+    let max: unknown = 16;
     if (typeof cap.arity === "number") min = max = cap.arity;
-    else if (Array.isArray(cap.arity)) [min, max] = cap.arity as [number, number];
-    const cost = Math.max(1, Math.floor(cap.cost ?? DEFAULT_HOST_COST));
-    linked.push({ name: imp.name, fn: cap.fn, min, max, cost });
+    else if (Array.isArray(cap.arity)) [min, max] = cap.arity as unknown[];
+    else if (cap.arity !== undefined) throw new TypeError(`capability ${imp.name}: arity must be a number or [min, max]`);
+    if (!Number.isInteger(min) || !Number.isInteger(max) || (min as number) < 0 || (max as number) < (min as number) || (max as number) > MAX_HOST_ARGS) {
+      throw new RangeError(`capability ${imp.name}: arity must be whole numbers with 0 <= min <= max <= ${MAX_HOST_ARGS}`);
+    }
+    const cost: unknown = cap.cost ?? DEFAULT_HOST_COST;
+    if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 1) {
+      // NaN or Infinity here would break the fuel accounting, so refuse it at link time.
+      throw new RangeError(`capability ${imp.name}: cost must be a finite number >= 1`);
+    }
+    linked.push({ name: imp.name, fn: cap.fn, min: min as number, max: max as number, cost: Math.floor(cost) });
   }
   if (problems.length > 0) throw new LinkError(problems);
   return linked;

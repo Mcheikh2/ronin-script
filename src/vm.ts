@@ -1,10 +1,11 @@
 import { BUILTINS, type BuiltinContext } from "./builtins.ts";
+import { COSTS, linear } from "./costs.ts";
 import {
   type ErrorKind, NEED_FUEL, type RuntimeError, ScriptPanic, type TraceFrame,
 } from "./diagnostics.ts";
 import {
-  type BoundaryLimits, type Capabilities, DEFAULT_HOST_COST, fromHost, hostErrorMessage, type HostValue, type LinkedCapability,
-  linkCapabilities, toHost,
+  type BoundaryLimits, type Capabilities, fromHost, hostErrorMessage, type HostValue, type LinkedCapability,
+  linkCapabilities, toHost, toHostCounted,
 } from "./host.ts";
 import { closureSize, listSize, mapSize, measureReachable, SIZE, stringSize } from "./memory.ts";
 import type { FunctionProto, Program } from "./program.ts";
@@ -40,27 +41,7 @@ export interface VMOptions {
   readonly maxHostValueBytes?: number;
 }
 
-/**
- * Extra fuel, on top of one unit per instruction, in the weighted model. Measured on this project's
- * calibration programs (see docs/RESULTS.md, experiment F) so a unit of fuel takes about the same time
- * whatever the instruction.
- */
-export const COSTS = {
-  /** A call to a script function: frame set-up and return. */
-  CALL: 2,
-  /** A call to a built-in, before its own work-dependent charge. */
-  BUILTIN: 1,
-  /** Items or characters processed per extra unit by linear-time work (strings, lists, maps). */
-  ITEMS_PER_UNIT: 16,
-  /** Work units (slots scanned, objects and strings visited) of a memory walk per fuel unit. */
-  WALK_WORK_PER_UNIT: 16,
-  /** Default cost of a host capability call. */
-  HOST_CALL: DEFAULT_HOST_COST,
-} as const;
-
-function linear(n: number): number {
-  return n <= COSTS.ITEMS_PER_UNIT ? 0 : Math.ceil(n / COSTS.ITEMS_PER_UNIT);
-}
+export { COSTS } from "./costs.ts";
 
 export type VMState = "ready" | "suspended" | "running" | "idle";
 export type RunStatus = "done" | "out_of_fuel" | "paused" | "error";
@@ -244,7 +225,10 @@ export class VM {
   /** Run the top level, or resume a paused call. */
   run(): RunResult {
     this.#guard();
-    if (this.#state === "ready") this.#startMain();
+    if (this.#state === "ready") {
+      const failed = this.#startMain();
+      if (failed !== null) return failed;
+    }
     else if (this.#state === "idle") return { status: "done", fuelUsed: 0 };
     return this.#loop();
   }
@@ -397,7 +381,10 @@ export class VM {
     this.#guard();
     this.#requireDebug();
     if (this.#state === "idle") return { status: "done", fuelUsed: 0 };
-    if (this.#state === "ready") this.#startMain();
+    if (this.#state === "ready") {
+      const failed = this.#startMain();
+      if (failed !== null) return failed;
+    }
     this.#step = { kind, depth: this.#frameCount };
     this.#debugging = true;
     try {
@@ -408,15 +395,23 @@ export class VM {
     }
   }
 
-  #startMain(): void {
+  /** Set up the top-level frame; returns an error result if the program cannot start. */
+  #startMain(): RunResult | null {
     const main = this.#protos[0]!;
     const need = main.frameSize + main.maxStack;
-    if (need > this.#maxStackSlots) throw new Error(`the top level needs ${need} stack slots; maxStackSlots is ${this.#maxStackSlots}`);
+    if (need > this.#maxStackSlots) {
+      // A script can need this much (a list literal of 100,000 items does), so it is a script error, not a host exception.
+      const panic = new ScriptPanic("stack-overflow", `the top level needs ${need} value-stack slots; the limit is ${this.#maxStackSlots}`,
+        "split very large list or map literals, or raise maxStackSlots");
+      this.#state = "idle";
+      return { status: "error", fuelUsed: 0, error: this.#toError(panic, { start: main.span.start, end: main.span.start }, []) };
+    }
     while (this.#stack.length < need) this.#stack.push(null);
     for (let i = 0; i < main.frameSize; i++) this.#stack[i] = null;
     this.#sp = main.frameSize;
     this.#pushFrame(main, null, 0);
     this.#state = "suspended";
+    return null;
   }
 
   #pushFrame(proto: FunctionProto, closure: RClosure | null, base: number): void {
@@ -449,9 +444,12 @@ export class VM {
   }
 
   /**
-   * Account `bytes` about to be allocated. Returns false when a memory walk is needed but the fuel left
-   * cannot pay for its worst case (the caller then pauses before the instruction). Throws an
-   * `out-of-memory` panic when the reachable data plus `bytes` exceeds the limit.
+   * Account `bytes` about to be allocated. When the reachable data might no longer fit, walk the heap to
+   * find out exactly. In the weighted model the walk is charged its worst case, computed before it starts
+   * (see walkCost), so its price does not depend on how much garbage it finds and an instruction is
+   * either fully paid or not started. Returns false when the fuel left cannot pay for the walk (the
+   * caller then pauses before the instruction). Throws an `out-of-memory` panic when the reachable data
+   * plus `bytes` exceeds the limit.
    */
   #reserve(bytes: number, chargeWalk: boolean): boolean {
     if (this.#live + this.#allocSince + bytes <= this.#memoryLimit) {
@@ -460,14 +458,13 @@ export class VM {
     }
     const charge = chargeWalk && this.#weighted;
     if (charge) {
-      // Each object, slot and string the walk visits costs at least 8 model bytes, so this bounds its work.
-      const bound = this.#sp + this.#globals.length + Math.ceil((this.#live + this.#allocSince) / 8);
-      if (this.#fuel < Math.ceil(bound / COSTS.WALK_WORK_PER_UNIT)) return false;
+      const cost = this.#walkCost();
+      if (this.#fuel < cost) return false;
+      this.#fuel -= cost;
     }
     const r = measureReachable(this.#roots(), ++this.#epoch, this.program.stringConstants);
     this.#walks++;
     this.#walkWork += r.work;
-    if (charge) this.#fuel -= Math.ceil(r.work / COSTS.WALK_WORK_PER_UNIT);
     this.#live = r.bytes;
     this.#allocSince = 0;
     if (r.bytes + bytes > this.#memoryLimit) {
@@ -475,6 +472,17 @@ export class VM {
     }
     this.#allocSince = bytes;
     return true;
+  }
+
+  /**
+   * Fuel for a memory walk: its worst-case work in units of WALK_WORK_PER_UNIT. The walk visits each root
+   * slot once and each reachable object, slot and string once; every one of those occupies at least 8
+   * model bytes, and the reachable data is at most what the last walk found plus everything allocated
+   * since, so the work is at most roots + (live + allocated) / 8.
+   */
+  #walkCost(): number {
+    const bound = this.#sp + this.#globals.length + Math.ceil((this.#live + this.#allocSince) / 8);
+    return Math.ceil(bound / COSTS.WALK_WORK_PER_UNIT);
   }
 
   #spanAt(p: FunctionProto, pc: number): Span {
@@ -698,7 +706,22 @@ export class VM {
           case 10: { // LT
             const b = stack[sp - 1]!;
             const a = stack[sp - 2]!;
-            if ((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string")) {
+            if (typeof a === "number" && typeof b === "number") {
+              stack[sp - 2] = a < b;
+              sp--;
+              pc++;
+              continue;
+            }
+            if (typeof a === "string" && typeof b === "string") {
+              if (weighted) {
+                const extra = linear(a.length < b.length ? a.length : b.length);
+                if (fuel < extra) {
+                  fuel += 1;
+                  exit = EXIT_FUEL;
+                  break dispatch;
+                }
+                fuel -= extra;
+              }
               stack[sp - 2] = a < b;
               sp--;
               pc++;
@@ -709,7 +732,22 @@ export class VM {
           case 11: { // LE
             const b = stack[sp - 1]!;
             const a = stack[sp - 2]!;
-            if ((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string")) {
+            if (typeof a === "number" && typeof b === "number") {
+              stack[sp - 2] = a <= b;
+              sp--;
+              pc++;
+              continue;
+            }
+            if (typeof a === "string" && typeof b === "string") {
+              if (weighted) {
+                const extra = linear(a.length < b.length ? a.length : b.length);
+                if (fuel < extra) {
+                  fuel += 1;
+                  exit = EXIT_FUEL;
+                  break dispatch;
+                }
+                fuel -= extra;
+              }
               stack[sp - 2] = a <= b;
               sp--;
               pc++;
@@ -720,7 +758,22 @@ export class VM {
           case 12: { // GT
             const b = stack[sp - 1]!;
             const a = stack[sp - 2]!;
-            if ((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string")) {
+            if (typeof a === "number" && typeof b === "number") {
+              stack[sp - 2] = a > b;
+              sp--;
+              pc++;
+              continue;
+            }
+            if (typeof a === "string" && typeof b === "string") {
+              if (weighted) {
+                const extra = linear(a.length < b.length ? a.length : b.length);
+                if (fuel < extra) {
+                  fuel += 1;
+                  exit = EXIT_FUEL;
+                  break dispatch;
+                }
+                fuel -= extra;
+              }
               stack[sp - 2] = a > b;
               sp--;
               pc++;
@@ -731,7 +784,22 @@ export class VM {
           case 13: { // GE
             const b = stack[sp - 1]!;
             const a = stack[sp - 2]!;
-            if ((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string")) {
+            if (typeof a === "number" && typeof b === "number") {
+              stack[sp - 2] = a >= b;
+              sp--;
+              pc++;
+              continue;
+            }
+            if (typeof a === "string" && typeof b === "string") {
+              if (weighted) {
+                const extra = linear(a.length < b.length ? a.length : b.length);
+                if (fuel < extra) {
+                  fuel += 1;
+                  exit = EXIT_FUEL;
+                  break dispatch;
+                }
+                fuel -= extra;
+              }
               stack[sp - 2] = a >= b;
               sp--;
               pc++;
@@ -739,16 +807,42 @@ export class VM {
             }
             throw compareError(">=", a, b);
           }
-          case 14: // EQ
-            stack[sp - 2] = stack[sp - 2] === stack[sp - 1];
+          case 14: { // EQ
+            const b = stack[sp - 1]!;
+            const a = stack[sp - 2]!;
+            if (weighted && typeof a === "string" && typeof b === "string") {
+              // Comparing two strings reads their characters.
+              const extra = linear(a.length < b.length ? a.length : b.length);
+              if (fuel < extra) {
+                fuel += 1;
+                exit = EXIT_FUEL;
+                break dispatch;
+              }
+              fuel -= extra;
+            }
+            stack[sp - 2] = a === b;
             sp--;
             pc++;
             continue;
-          case 15: // NE
-            stack[sp - 2] = stack[sp - 2] !== stack[sp - 1];
+          }
+          case 15: { // NE
+            const b = stack[sp - 1]!;
+            const a = stack[sp - 2]!;
+            if (weighted && typeof a === "string" && typeof b === "string") {
+              // Comparing two strings reads their characters.
+              const extra = linear(a.length < b.length ? a.length : b.length);
+              if (fuel < extra) {
+                fuel += 1;
+                exit = EXIT_FUEL;
+                break dispatch;
+              }
+              fuel -= extra;
+            }
+            stack[sp - 2] = a !== b;
             sp--;
             pc++;
             continue;
+          }
           case 16: // JUMP
             pc = code[pc + 1]!;
             continue;
@@ -1147,8 +1241,18 @@ export class VM {
             const cap = this.#caps[code[pc + 1]!]!;
             const argc = code[pc + 2]!;
             if (argc < cap.min || argc > cap.max) throw hostArityError(cap.name, cap.min, cap.max, argc);
+            const what = `\`${cap.name}\``;
+            // Copy the arguments out first (no side effects), then pay for the call and the copying before
+            // the host runs. If the fuel is short, the copies are dropped and the call is not started.
+            const args: HostValue[] = new Array<HostValue>(argc);
+            let work = 0;
+            for (let i = 0; i < argc; i++) {
+              const conv = toHostCounted(stack[sp - argc + i]!, this.#boundary, what);
+              args[i] = conv.value;
+              work += conv.work;
+            }
             if (weighted) {
-              const extra = cap.cost - 1;
+              const extra = cap.cost - 1 + linear(work);
               if (fuel < extra) {
                 fuel += 1;
                 exit = EXIT_FUEL;
@@ -1156,9 +1260,6 @@ export class VM {
               }
               fuel -= extra;
             }
-            const what = `\`${cap.name}\``;
-            const args: HostValue[] = new Array<HostValue>(argc);
-            for (let i = 0; i < argc; i++) args[i] = toHost(stack[sp - argc + i]!, this.#boundary, what);
             this.#sp = sp;
             this.#fuel = fuel;
             frame.pc = pc;
@@ -1171,6 +1272,8 @@ export class VM {
             }
             const conv = fromHost(raw, this.#boundary, what);
             this.#reserve(conv.bytes, false);
+            // The host may have added fuel while it ran (addFuel from inside a capability).
+            fuel = this.#fuel;
             sp -= argc;
             stack[sp++] = conv.value;
             pc += 3;

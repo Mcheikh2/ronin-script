@@ -1,4 +1,5 @@
 import { ScriptPanic } from "./diagnostics.ts";
+import { linear } from "./costs.ts";
 import { listSize, SIZE, stringSize } from "./memory.ts";
 import type { Rng } from "./rng.ts";
 import { aType, display, RList, RMap, typeName, type Value } from "./values.ts";
@@ -66,15 +67,21 @@ function seqIndex(fn: string, v: Value, length: number, allowEnd: boolean): numb
   return i;
 }
 
+/** A slice position: a whole number, negative counting from the end, clamped to [0, length] (as in Python). */
+function sliceBound(v: Value, length: number): number {
+  if (typeof v !== "number" || !Number.isInteger(v)) {
+    throw new ScriptPanic("index", `slice() needs whole numbers as positions, got ${typeof v === "number" ? v : aType(v)}`);
+  }
+  const i = v < 0 ? v + length : v;
+  return i < 0 ? 0 : i > length ? length : i;
+}
+
 function checkLength(ctx: BuiltinContext, length: number, what: string): void {
   if (length > ctx.maxStringLength) {
     throw new ScriptPanic("string-too-long", `${what} would be ${length} characters long; the limit is ${ctx.maxStringLength}`);
   }
 }
 
-/** Work units per fuel unit for linear-time built-ins. */
-const PER_FUEL = 16;
-const linear = (n: number): number => (n <= PER_FUEL ? 0 : Math.ceil(n / PER_FUEL));
 
 /** A total order: NaN sorts after every other number, so the comparator stays consistent. */
 function sortCompare(a: Value, b: Value): number {
@@ -236,12 +243,12 @@ const DEFS: BuiltinDef[] = [
     },
   },
   {
-    name: "slice", min: 2, max: 3, signature: "slice(seq, start, end)", doc: "A new list or string with items start up to (not including) end.",
+    name: "slice", min: 2, max: 3, signature: "slice(seq, start, end)", doc: "A new list or string with the items from start up to (not including) end. Negative positions count from the end; positions past either end are clamped.",
     call: (ctx, argc, a, b, c) => {
       if (typeof a !== "string" && !(a instanceof RList)) throw wrongType("slice", "first", "a list or a string", a);
       const length = typeof a === "string" ? a.length : a.items.length;
-      const from = seqIndex("slice", b, length, true);
-      const to = argc < 3 || c === null ? length : seqIndex("slice", c, length, true);
+      const from = sliceBound(b, length);
+      const to = argc < 3 || c === null ? length : sliceBound(c, length);
       const n = Math.max(0, to - from);
       ctx.charge(linear(n));
       if (typeof a === "string") {
@@ -289,7 +296,7 @@ const DEFS: BuiltinDef[] = [
     call: (ctx, _n, a, b) => {
       if (typeof a === "string") {
         const needle = str("index_of", "second", b);
-        ctx.charge(linear(a.length));
+        ctx.charge(linear(a.length + needle.length));
         return a.indexOf(needle);
       }
       const xs = list("index_of", "first", a);
@@ -303,13 +310,16 @@ const DEFS: BuiltinDef[] = [
       const xs = list("sort", "first", a);
       const n = xs.items.length;
       // Check the element types first, so a failing sort leaves the list untouched.
+      let chars = 0;
       if (n > 1) {
         const kind = typeof xs.items[0];
         for (const v of xs.items) {
           if (typeof v !== kind || (kind !== "number" && kind !== "string")) sortCompare(xs.items[0]!, v);
+          if (typeof v === "string") chars += v.length;
         }
       }
-      ctx.charge(linear(n * Math.max(1, Math.ceil(Math.log2(n + 1)))));
+      // About log2(n) comparisons per item; comparing strings also reads their characters.
+      ctx.charge(linear((n + chars) * Math.max(1, Math.ceil(Math.log2(n + 1)))));
       xs.items.sort(sortCompare);
       return null;
     },

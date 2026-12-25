@@ -6,13 +6,14 @@ import {
   hostArityError, immutableString, indexError, iterTypeError, keyError, mapKeyType, negError, normalIndex, notCallable,
   notIndexable, outOfMemory, rangeTypeError, uninitialized,
 } from "./errors.ts";
-import { type BoundaryLimits, type Capabilities, fromHost, hostErrorMessage, type HostValue, type LinkedCapability, linkCapabilities, toHost } from "./host.ts";
+import { type BoundaryLimits, type Capabilities, fromHost, hostErrorMessage, type HostValue, type LinkedCapability, linkCapabilities, toHost, toHostCounted } from "./host.ts";
 import type { Analysis } from "./index.ts";
 import { closureSize, listSize, mapSize, SIZE, stringSize } from "./memory.ts";
 import { Rng } from "./rng.ts";
 import type { Span } from "./span.ts";
 import { type Callable, RClosure, RList, RMap, type Value } from "./values.ts";
-import { COSTS, type CostModel, type RunResult } from "./vm.ts";
+import { COSTS, linear } from "./costs.ts";
+import type { CostModel, RunResult } from "./vm.ts";
 
 export interface TreeWalkOptions {
   /** Fuel: one unit per evaluated node and statement, plus the same extra costs as the VM. */
@@ -48,10 +49,6 @@ const NORMAL = 0;
 const BREAK = 1;
 const CONTINUE = 2;
 const RETURN = 3;
-
-function linear(n: number): number {
-  return n <= COSTS.ITEMS_PER_UNIT ? 0 : Math.ceil(n / COSTS.ITEMS_PER_UNIT);
-}
 
 /**
  * A tree-walking interpreter of the same resolved AST the compiler reads. It is the baseline the VM is
@@ -396,8 +393,8 @@ export class TreeWalker {
         const b = this.#evaluate(e.right, f);
         this.#at = e.span;
         switch (e.op) {
-          case "==": return a === b;
-          case "!=": return a !== b;
+          case "==": this.#chargeStrings(a, b); return a === b;
+          case "!=": this.#chargeStrings(a, b); return a !== b;
           case "<": case "<=": case ">": case ">=": return this.#compare(e.op, a, b);
           default: return this.#arith(e.op, a, b);
         }
@@ -462,8 +459,14 @@ export class TreeWalker {
     }
   }
 
+  /** The same charge as the VM for comparing two strings. */
+  #chargeStrings(a: Value, b: Value): void {
+    if (typeof a === "string" && typeof b === "string") this.#charge(linear(a.length < b.length ? a.length : b.length));
+  }
+
   #compare(op: "<" | "<=" | ">" | ">=", a: Value, b: Value): boolean {
     if ((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string")) {
+      this.#chargeStrings(a, b);
       switch (op) {
         case "<": return a < b;
         case "<=": return a <= b;
@@ -569,9 +572,14 @@ export class TreeWalker {
     }
     const cap = this.#caps[t.id]!;
     if (args.length < cap.min || args.length > cap.max) throw hostArityError(cap.name, cap.min, cap.max, args.length);
-    this.#charge(cap.cost - 1);
     const what = `\`${cap.name}\``;
-    const hostArgs = args.map((a) => toHost(a, this.#boundary, what));
+    let work = 0;
+    const hostArgs = args.map((a) => {
+      const conv = toHostCounted(a, this.#boundary, what);
+      work += conv.work;
+      return conv.value;
+    });
+    this.#charge(cap.cost - 1 + linear(work));
     let raw: unknown;
     try {
       raw = cap.fn(...hostArgs);

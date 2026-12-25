@@ -1,4 +1,4 @@
-import { ScriptPanic, suggest } from "./diagnostics.ts";
+import { printable, ScriptPanic, suggest } from "./diagnostics.ts";
 import { aType, RList, RMap, type Value } from "./values.ts";
 
 /**
@@ -43,8 +43,9 @@ export function mapKeyType(key: Value): ScriptPanic {
 
 export function keyError(m: RMap, key: string): ScriptPanic {
   const guess = m.entries.size <= 1000 ? suggest(key, m.entries.keys()) : undefined;
-  return new ScriptPanic("key", `the map has no key \`${key}\``,
-    guess !== undefined ? `did you mean \`${guess}\`?` : "use has(map, key) or get(map, key, default) for keys that may be missing");
+  // The key is script data: escape what a terminal would interpret and keep a huge key from flooding the message.
+  return new ScriptPanic("key", `the map has no key \`${printable(key, 60)}\``,
+    guess !== undefined ? `did you mean \`${printable(guess, 60)}\`?` : "use has(map, key) or get(map, key, default) for keys that may be missing");
 }
 
 export function fieldError(obj: Value, key: string): ScriptPanic {
