@@ -1,4 +1,4 @@
-import { type Capabilities, compile, type CostModel, type Program, VM } from "../src/index.ts";
+import { type Capabilities, compile, type CostModel, type HostValue, type Program, VM } from "../src/index.ts";
 import { generateProgram } from "../tests/support/generator.ts";
 import { testCapabilities } from "../tests/support/run.ts";
 import { ADVERSARIES } from "./lib/adversarial.ts";
@@ -34,8 +34,15 @@ export interface Spread {
   readonly worstOverTypical: number;
 }
 
+/** Time one capability call adds to a loop, beyond the loop itself. */
+export interface HostOverhead {
+  readonly what: string;
+  readonly nsPerCall: number;
+}
+
 export interface FuelTimeResult {
   readonly rows: readonly FuelTimeRow[];
+  readonly hostCalls: readonly HostOverhead[];
   readonly runs: number;
   readonly spread: { readonly flat: Spread; readonly weighted: Spread };
   readonly validation: {
@@ -44,6 +51,11 @@ export interface FuelTimeResult {
     readonly minMsPerSample: number;
     readonly flat: Spread;
     readonly weighted: Spread;
+    /**
+     * Median weighted ns per unit of the quarter of validation programs with the most capability calls
+     * per 1,000 units, and of the quarter with the fewest.
+     */
+    readonly byHostCalls: { readonly most: number; readonly fewest: number; readonly mostCallsPer1000: number; readonly fewestCallsPer1000: number };
   };
   /** Longest time one million units of fuel took in any measured program, in milliseconds. */
   readonly worstMsPerMillion: { readonly flat: number; readonly weighted: number };
@@ -74,6 +86,37 @@ function nsPerUnit(program: Program, model: CostModel, memoryLimit: number, caps
   return { ns: median(samples), fuel };
 }
 
+/** Nanoseconds a capability call adds to a loop iteration: median of 5 timings of 200,000 calls, minus the bare loop. */
+function hostOverhead(): HostOverhead[] {
+  const calls = 200_000;
+  const cases: { what: string; arg: string; cap: Capabilities[string] }[] = [
+    { what: "no arguments, returns nil", arg: "", cap: { fn: () => null, cost: 1 } },
+    { what: "one number argument, returns nil", arg: "i", cap: { fn: () => null, arity: 1, cost: 1 } },
+    { what: "no arguments, returns a map of three fields (one a two-item list)", arg: "", cap: { fn: () => ({ input: "x", ok: true, items: [1, 2] }), cost: 1 } },
+  ];
+  const bare = compile(`let n = 0\nfor i in 0..${calls} {\n  n += 1\n}\nreturn n`);
+  if (!bare.ok) throw new Error("bare loop does not compile");
+  return cases.map((c) => {
+    const withCall = compile(`use h\nlet n = 0\nfor i in 0..${calls} {\n  h(${c.arg})\n  n += 1\n}\nreturn n`);
+    if (!withCall.ok) throw new Error(`${c.what} does not compile`);
+    const time = (program: Program): number => {
+      const vm = new VM(program, { fuel: 1e12, capabilities: { h: c.cap } });
+      const t0 = performance.now();
+      vm.run();
+      return performance.now() - t0;
+    };
+    time(withCall.program);
+    time(bare.program);
+    const a: number[] = [];
+    const b: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      a.push(time(withCall.program));
+      b.push(time(bare.program));
+    }
+    return { what: c.what, nsPerCall: ((median(a) - median(b)) * 1e6) / calls };
+  });
+}
+
 function spread(xs: readonly number[]): Spread {
   const p50 = percentile(xs, 50);
   const max = Math.max(...xs);
@@ -102,21 +145,42 @@ export function runFuelTime(runs = 5, validationCount = 300, log: (s: string) =>
   const seeds: [number, number] = [500_000, 500_000 + validationCount - 1];
   const vf: number[] = [];
   const vw: number[] = [];
+  const density: number[] = [];
   const caps = (): Capabilities => testCapabilities([]);
   for (let seed = seeds[0]; seed <= seeds[1]; seed++) {
     const compiled = compile(generateProgram(seed, { hostility: 0 }));
     if (!compiled.ok) continue;
-    const probe = new VM(compiled.program, { fuel: 5_000_000, capabilities: caps(), memoryLimit: 1 << 22 }).run();
+    // The probe run also counts capability calls.
+    let calls = 0;
+    const counted: Capabilities = Object.fromEntries(Object.entries(caps()).map(([k, c]) => [k, { ...c, fn: (...a: HostValue[]) => {
+      calls++;
+      return c.fn(...a);
+    } }]));
+    const probe = new VM(compiled.program, { fuel: 5_000_000, capabilities: counted, memoryLimit: 1 << 22 }).run();
     if (probe.status !== "done" || probe.fuelUsed < 2000) continue;
+    density.push((1000 * calls) / probe.fuelUsed);
     vf.push(nsPerUnit(compiled.program, "flat", 1 << 22, caps, 3, minMsPerSample).ns);
     vw.push(nsPerUnit(compiled.program, "weighted", 1 << 22, caps, 3, minMsPerSample).ns);
   }
   log(`  validation: ${vf.length} generated programs timed`);
+  const order = density.map((d, i) => [d, i] as const).sort((a, b) => a[0] - b[0]);
+  const quarter = Math.max(1, Math.floor(order.length / 4));
+  const fewestQ = order.slice(0, quarter);
+  const mostQ = order.slice(order.length - quarter);
+  const byHostCalls = {
+    most: median(mostQ.map(([, i]) => vw[i]!)),
+    fewest: median(fewestQ.map(([, i]) => vw[i]!)),
+    mostCallsPer1000: median(mostQ.map(([d]) => d)),
+    fewestCallsPer1000: median(fewestQ.map(([d]) => d)),
+  };
+  log(`  weighted ns/unit, quarter with most capability calls: ${byHostCalls.most.toFixed(1)}; fewest: ${byHostCalls.fewest.toFixed(1)}`);
+  const hostCalls = hostOverhead();
+  for (const h of hostCalls) log(`  capability call, ${h.what}: ${h.nsPerCall.toFixed(0)} ns`);
   const worst = (key: "flatNsPerUnit" | "weightedNsPerUnit", extra: readonly number[]): number => Math.max(...rows.map((r) => r[key]), ...extra);
   return {
-    rows, runs,
+    rows, runs, hostCalls,
     spread: { flat: spread(rows.map((r) => r.flatNsPerUnit)), weighted: spread(rows.map((r) => r.weightedNsPerUnit)) },
-    validation: { seeds, programs: vf.length, minMsPerSample, flat: spread(vf), weighted: spread(vw) },
+    validation: { seeds, programs: vf.length, minMsPerSample, flat: spread(vf), weighted: spread(vw), byHostCalls },
     // X ns per unit times one million units is X ms, so the worst ns per unit is the worst ms per million.
     worstMsPerMillion: { flat: worst("flatNsPerUnit", vf), weighted: worst("weightedNsPerUnit", vw) },
   };

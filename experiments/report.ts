@@ -218,10 +218,23 @@ Worst measured time for one million units: **${n0(ft.worstMsPerMillion.flat)} ms
 model. Cost constants in force: \`CALL\` ${COSTS.CALL}, \`HOST_CALL\` ${COSTS.HOST_CALL}, one unit per ${COSTS.BUILD_CHARS_PER_UNIT} characters built,
 per ${COSTS.SCAN_CHARS_PER_UNIT} characters scanned, per ${COSTS.ITEMS_PER_UNIT} items copied, per ${COSTS.SHIFT_PER_UNIT} slots shifted, ${COSTS.OBJECT} per object made by \`split\` or \`str\`, ${COSTS.COMPARE} per comparison in \`sort\`.
 
+What a capability call adds to a loop iteration, beyond the loop itself (200,000 calls, median of 5 timings; the host
+function itself does nothing):
+
+${table(["capability", "ns per call"], ft.hostCalls.map((h) => [h.what, n0(h.nsPerCall)]), ["l", "r"])}
+
 **Reading.** Under the flat model a single instruction can hide a large amount of work (comparing or splitting long strings,
 copying data to the host), so a budget counted in instructions is not a time budget. The weighted model is not a time model either:
 it charges work, not nanoseconds, and the ratio still varies between programs and machines. It bounds the variation instead of
 leaving it open. Weighted costs are calibrated on one machine and one V8 version.
+
+In the validation set, the quarter of programs that call the host most (median ${n1(ft.validation.byHostCalls.mostCallsPer1000)} calls per 1,000 units) ran at a
+median of ${n1(ft.validation.byHostCalls.most)} ns per unit under the weighted model; the quarter that call it least (${n1(ft.validation.byHostCalls.fewestCallsPer1000)} per 1,000 units), at
+${n1(ft.validation.byHostCalls.fewest)} ns. The test host used there declares
+\`print\` at 2 units and \`sense\` at 5, below what those calls take (\`print\` formats its argument; \`sense\` returns a map that
+the VM converts into script values, a conversion the VM does not charge by size). A capability's declared cost is the embedder's
+estimate of its time; the default, ${COSTS.HOST_CALL} units, is about the cost of crossing the boundary measured above at the median
+nanoseconds per unit. A host that declares 1 unit for an expensive function lets a script stretch its budget by that ratio.
 
 ## 4. Memory per value
 
