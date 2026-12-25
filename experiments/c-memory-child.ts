@@ -16,6 +16,9 @@ interface Kind {
   readonly count: number;
 }
 
+/** A script function that indexes a string, which makes V8 flatten it into a copy of its own. */
+const FLAT = "fn flat(s) {\n  let c = s[0]\n  return s\n}";
+
 const KINDS: readonly Kind[] = [
   { name: "integer", expr: "i", count: 200_000 },
   { name: "fractional number", expr: "i + 0.5", count: 200_000 },
@@ -26,11 +29,11 @@ const KINDS: readonly Kind[] = [
   { name: "list of 10 numbers", expr: "[i, i, i, i, i, i, i, i, i, i]", count: 50_000 },
   { name: "map with 3 keys", expr: "{x: i, y: i, hp: 100}", count: 50_000 },
   { name: "closure, 1 capture", setup: "fn make(k) { return fn() { return k } }", expr: "make(i)", count: 100_000 },
-  // Added by the review (D-020): separate strings equal to each other. Up to 16 characters they are counted
-  // once per distinct value; longer ones once per reference. Indexing a string makes V8 flatten it into a
-  // copy of its own, as a script can do on purpose.
-  { name: "string, 16 chars, equal copies", setup: "let h = \"abcdefgh\"", expr: "h + h", count: 200_000 },
-  { name: "string, 1,000 chars, equal flat copies", setup: `let pad = "${"p".repeat(500)}"\nfn flat(s) {\n  let c = s[0]\n  return s\n}`, expr: "flat(pad + pad)", count: 20_000 },
+  // Added by the review (D-020): separate strings equal to each other, each made a flat copy of its own by
+  // indexing it (as a script can do on purpose). Up to 12 characters they count once per distinct value;
+  // longer ones once per reference.
+  { name: "string, 12 chars, copies", setup: `let h = "abcdef"\n${FLAT}`, expr: "flat(h + h)", count: 200_000 },
+  { name: "string, 32 chars, copies", setup: `let h = "abcdefghijklmnop"\n${FLAT}`, expr: "flat(h + h)", count: 200_000 },
 ];
 
 const REPEATS = 3;

@@ -258,8 +258,11 @@ ${table(["value", "K", "model bytes", "V8 bytes", "model / V8"], mem.rows.map((r
 **Reading.** The model is a budget, not a profiler: it is deterministic (the same on every machine and every V8 version, which a
 heap reading is not) and it must never let a script hold much more real memory than its limit suggests. It undercounts most where
 V8 boxes a number (fractions are heap objects; small integers are not) and where a closure carries V8's function object; it
-overcounts long strings built by concatenation, which V8 stores as ropes that share their parts. Strings with equal contents are
-counted once per reachability walk.
+overcounts long strings built by concatenation, which V8 stores as ropes that share their parts. Strings of up to 12 characters
+with equal contents are counted once per reachability walk; longer strings once per reference (D-020, from the independent review:
+equal long strings used to count once, so a script could hold hundreds of separate copies under one limit). The two \`copies\` rows
+are separate strings equal to each other, each made a flat copy by indexing it: the 12-character row is the largest undercount left,
+the 32-character row is counted per reference.
 
 ## 5. Fuzzing: random programs never crash the host or escape their budgets
 
@@ -268,7 +271,9 @@ planting a fault (type errors, bad indexes, endless loops and recursion, doublin
 changed at random, generated programs with one to four characters changed, and random text over the language's characters
 (including a NUL and a lone UTF-16 surrogate). Each source that compiles runs on the VM and on the tree-walker with
 ${n0(fz.fuel)} units of fuel and a ${fz.memoryLimit / 1024} KiB memory limit. Checked: no exception reaches the host (every failure must be a
-result), no \`internal\` error, fuel used never above the budget, reachable memory after the run never above the limit.
+result), no \`internal\` error, fuel used never above the budget, reachable memory after the run never above the limit. The memory check
+reads the model itself, so it cannot find a script that holds more real memory than the model counts (the review found one by measuring
+V8's heap instead: D-020).
 
 ${table(["source", "programs", "ran", "rejected by compiler", "most fuel used", "most memory held"], fz.sources.map((s) => [s.source, n0(s.programs), n0(s.compiled), n0(s.rejected), pct(s.maxFuelFraction, 1), pct(s.maxMemoryFraction, 1)]), ["l", "r", "r", "r", "r", "r"])}
 

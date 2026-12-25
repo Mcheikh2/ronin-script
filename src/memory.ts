@@ -37,10 +37,13 @@ export function closureSize(captures: number): number {
  * of real heap under an 8 MiB limit). Counting long strings per reference is an upper bound of the real
  * heap; it over-counts a long string held in several places, which can only make a script fail sooner.
  * Short strings stay counted once per value, so names, keys and tags shared by many lists and maps cost
- * nothing extra; separate copies of them cost the host at most a small constant factor more than the
- * model (docs/RESULTS.md, experiment C).
+ * nothing extra. The bound is 12 because V8 always stores a string shorter than 13 characters as a small
+ * flat copy of its own (ropes and slices start at 13), so a separate copy of one costs at most a small
+ * constant more than the model's 8-byte slot: 42 bytes per copy of a 12-character string, measured in
+ * docs/RESULTS.md, experiment C. From 13 characters on a copy can be a rope plus the flat copy V8 makes
+ * when the rope is indexed (the review measured 74 bytes per 16-character copy, counted once at 8).
  */
-export const SHARED_STRING_MAX = 16;
+export const SHARED_STRING_MAX = 12;
 
 /** One root set: `values[0..length)`. */
 export interface RootRange {
