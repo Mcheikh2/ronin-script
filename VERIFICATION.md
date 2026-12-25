@@ -187,11 +187,16 @@ Every PNG listed in `docs/screenshots/README.md` was opened and looked at.
 Rebuilt from the final commit with `npm run release -- --out ../../builds/ronin-script` (the script refuses to
 run with uncommitted tracked changes). `sha256sum -c SHA256SUMS.txt` passes in `builds/ronin-script/`; both
 archives contain `LICENSE` and `THIRD_PARTY_NOTICES.md`, and copies sit beside them with `BUILD.txt` (commit,
-date, command, tool versions).
+date, command, tool versions). A first rebuild, from the commit before this paragraph was written, was
+smoke-tested after unpacking both archives in scratch: the released library stops the copies script of
+`review-copies-out-of-memory.png` with `out-of-memory` after 41,294 units and refuses a 4,097-character key with
+`key-too-long`; the released `playground/server.js` served `/playground/` (200) and `app.js` (200) on
+127.0.0.1:47384, answered 404 to `/..%2fpackage.json` and 421 to `Host: evil.example`. The archives were then
+rebuilt from the final commit, which changed only this file.
 
 ## 10. Processes and scratch
 
-The review started three playground servers (on ports 47383 and 47380) and stopped each by its PID; none of
-its processes is left running, and nothing listens on 47380 to 47389. The `.scratch/` folder (the clean clone,
-probe scripts, logs and earlier result files) was deleted before the final commit; nothing in this file
-depends on it.
+The review started four playground servers (on ports 47383, 47380 and 47384) and stopped each by its PID;
+none of its processes is left running, and nothing listens on 47380 to 47389. The `.scratch/` folder (the
+clean clone, probe scripts, logs, earlier result files and the unpacked release) was deleted before the final
+commit; nothing in this file depends on it.
