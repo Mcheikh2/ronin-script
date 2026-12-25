@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="448" viewBox="0 0 760 448" role="img" aria-label="Bytecode VM against the tree-walking interpreter">
+<rect width="760" height="448" fill="#f5f0e3"/>
+<text x="28" y="36" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="20" fill="#1d1b17">Bytecode VM against the tree-walking interpreter</text>
+<text x="28" y="58" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13.5" font-style="italic" fill="#6b6455">Same programs, same answers. Median of 10 runs after 3 warm-up runs; weighted fuel model.</text>
+<line x1="28" y1="70" x2="732" y2="70" stroke="#1d1b17" stroke-width="0.8"/>
+<line x1="178" y1="96" x2="178" y2="374" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="178" y="390" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">0</text>
+<line x1="276.7362804664709" y1="96" x2="276.7362804664709" y2="374" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="276.7362804664709" y="390" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">1</text>
+<line x1="375.47256093294175" y1="96" x2="375.47256093294175" y2="374" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="375.47256093294175" y="390" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">2</text>
+<line x1="474.2088413994126" y1="96" x2="474.2088413994126" y2="374" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="474.2088413994126" y="390" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">3</text>
+<line x1="572.9451218658835" y1="96" x2="572.9451218658835" y2="374" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="572.9451218658835" y="390" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">4</text>
+<text x="424" y="408" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="12.5" font-style="italic" fill="#6b6455" text-anchor="middle">tree-walker time divided by VM time (higher: the VM is faster)</text>
+<text x="168" y="123" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">agent</text>
+<rect x="178" y="110" width="180.55909287748273" height="18" fill="#1f3d8a"/>
+<text x="364.5590928774827" y="123" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">1.83x</text>
+<text x="168" y="153" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">closures</text>
+<rect x="178" y="140" width="354.78713910096565" height="18" fill="#1f3d8a"/>
+<text x="538.7871391009656" y="153" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">3.59x</text>
+<text x="168" y="183" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">fib</text>
+<rect x="178" y="170" width="455.55555555555543" height="18" fill="#1f3d8a"/>
+<text x="639.5555555555554" y="183" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">4.61x</text>
+<text x="168" y="213" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">loops</text>
+<rect x="178" y="200" width="285.636399893873" height="18" fill="#1f3d8a"/>
+<text x="469.636399893873" y="213" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">2.89x</text>
+<text x="168" y="243" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">nbody</text>
+<rect x="178" y="230" width="201.50845243211995" height="18" fill="#1f3d8a"/>
+<text x="385.50845243211995" y="243" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">2.04x</text>
+<text x="168" y="273" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">records</text>
+<rect x="178" y="260" width="168.99400497852355" height="18" fill="#1f3d8a"/>
+<text x="352.99400497852355" y="273" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">1.71x</text>
+<text x="168" y="303" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">sieve</text>
+<rect x="178" y="290" width="247.43337399063864" height="18" fill="#1f3d8a"/>
+<text x="431.43337399063864" y="303" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">2.51x</text>
+<text x="168" y="333" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">sort</text>
+<rect x="178" y="320" width="138.6940008358057" height="18" fill="#1f3d8a"/>
+<text x="322.6940008358057" y="333" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">1.40x</text>
+<text x="168" y="363" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="13" fill="#1d1b17" text-anchor="end">strings</text>
+<rect x="178" y="350" width="170.80421380751" height="18" fill="#1f3d8a"/>
+<text x="354.80421380751" y="363" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17">1.73x</text>
+<line x1="276.7362804664709" y1="92" x2="276.7362804664709" y2="374" stroke="#1d1b17" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="280.7362804664709" y="90" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="12" font-style="italic" fill="#1d1b17">as fast</text>
+<line x1="28" y1="418" x2="732" y2="418" stroke="#d8cfba" stroke-width="0.8"/>
+<text x="28" y="435" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="11.5" fill="#6b6455">Measured 2026-12-25 on AMD Ryzen 9 7900X 12-Core Processor, Node v24.21.0. Source: results/results.json.</text>
+</svg>

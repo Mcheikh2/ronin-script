@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { runThroughput } from "./a-throughput.ts";
 import { runExactness } from "./b-fuel-exact.ts";
 import { runMemory } from "./c-memory.ts";
@@ -12,8 +12,9 @@ import { type Results, writeReport } from "./report.ts";
 /**
  * Runs every experiment and writes results/results.json, docs/RESULTS.md and docs/charts/*.svg.
  *
- *   npm run experiments            the published configuration (about ten minutes)
- *   npm run experiments -- --quick smaller samples, for a smoke test; the report says so
+ *   npm run experiments                    the published configuration (about a minute and a half here)
+ *   npm run experiments -- --quick         smaller samples, for a smoke test; the report says so
+ *   npm run experiments -- --report-only   rewrite docs/RESULTS.md and the charts from results/results.json
  */
 const quick = process.argv.includes("--quick");
 const root = new URL("../", import.meta.url);
@@ -37,6 +38,13 @@ function step<T>(name: string, title: string, f: () => T): T {
   seconds[name] = (performance.now() - t0) / 1000;
   log(`  (${seconds[name].toFixed(1)} s)`);
   return value;
+}
+
+if (process.argv.includes("--report-only")) {
+  const saved = JSON.parse(readFileSync(new URL("results/results.json", root), "utf8")) as Results;
+  writeReport(saved, new URL("docs/", root));
+  log(`Rewrote docs/RESULTS.md and docs/charts/ from results/results.json (measured ${saved.date}).`);
+  process.exit(0);
 }
 
 const m = machine();

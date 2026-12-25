@@ -1,0 +1,787 @@
+{
+  "date": "2026-12-25T17:58:24.475Z",
+  "commit": "252cd6e",
+  "dirty": false,
+  "command": "npm run experiments",
+  "quick": false,
+  "machine": {
+    "cpu": "AMD Ryzen 9 7900X 12-Core Processor",
+    "logicalCores": 24,
+    "memoryGiB": 63.2,
+    "os": "Windows 11 Pro (Windows_NT 10.0.26300)",
+    "node": "v24.21.0",
+    "v8": "13.6.233.17-node.53",
+    "arch": "x64"
+  },
+  "seconds": {
+    "speed": 14.6526917,
+    "exactness": 32.100372,
+    "memory": 1.3217497000000002,
+    "fuzz": 5.916218400000005,
+    "differential": 7.743307799999995,
+    "fuel-time": 12.424442800000005,
+    "determinism": 4.1716415999999885
+  },
+  "throughput": {
+    "runs": 10,
+    "warmup": 3,
+    "rows": [
+      {
+        "program": "agent",
+        "what": "A toy agent: each tick it reads its surroundings through the host and answers with a move.",
+        "instructions": 463829,
+        "nodes": 436427,
+        "vm": {
+          "median": 6.659099999999995,
+          "min": 6.490099999999984,
+          "max": 7.721299999999985
+        },
+        "vmFlat": {
+          "median": 6.837799999999959,
+          "min": 6.2818000000000325,
+          "max": 10.360799999999983
+        },
+        "vmDebug": {
+          "median": 7.1083500000000015,
+          "min": 6.750999999999976,
+          "max": 8.727599999999995
+        },
+        "tree": {
+          "median": 12.177499999999952,
+          "min": 11.510400000000004,
+          "max": 16.473700000000008
+        },
+        "speedup": 1.8287005751527925,
+        "vmMips": 69.65340661650978,
+        "treeMnps": 35.83880106754275,
+        "debugOverhead": 1.0674640717214048
+      },
+      {
+        "program": "closures",
+        "what": "Higher-order functions: map, filter and reduce with closures.",
+        "instructions": 2540390,
+        "nodes": 2343695,
+        "vm": {
+          "median": 13.155499999999961,
+          "min": 12.66210000000001,
+          "max": 15.475000000000136
+        },
+        "vmFlat": {
+          "median": 12.83579999999995,
+          "min": 12.417699999999968,
+          "max": 15.096299999999928
+        },
+        "vmDebug": {
+          "median": 15.08994999999993,
+          "min": 14.45530000000008,
+          "max": 17.404599999999846
+        },
+        "tree": {
+          "median": 47.271400000000085,
+          "min": 43.50710000000004,
+          "max": 50.23270000000002
+        },
+        "speedup": 3.5932803770286363,
+        "vmMips": 193.10478507088348,
+        "treeMnps": 49.57955550290442,
+        "debugOverhead": 1.1470449621831156
+      },
+      {
+        "program": "fib",
+        "what": "Recursive Fibonacci: function calls and integer arithmetic.",
+        "instructions": 2670636,
+        "nodes": 2670635,
+        "vm": {
+          "median": 14.540649999999914,
+          "min": 12.576399999999921,
+          "max": 21.435199999999895
+        },
+        "vmFlat": {
+          "median": 14.182649999999967,
+          "min": 12.688700000000154,
+          "max": 18.092599999999948
+        },
+        "vmDebug": {
+          "median": 15.526850000000195,
+          "min": 13.729100000000017,
+          "max": 23.928399999999783
+        },
+        "tree": {
+          "median": 67.08854999999994,
+          "min": 48.685399999999845,
+          "max": 89.6525999999999
+        },
+        "speedup": 4.6138618287353275,
+        "vmMips": 183.6668924704202,
+        "treeMnps": 39.80761247634659,
+        "debugOverhead": 1.0678236530004015
+      },
+      {
+        "program": "loops",
+        "what": "Nested numeric loops: the interpreter's inner loop with locals and arithmetic.",
+        "instructions": 3003013,
+        "nodes": 2752512,
+        "vm": {
+          "median": 18.162999999999556,
+          "min": 14.836199999999735,
+          "max": 19.14139999999952
+        },
+        "vmFlat": {
+          "median": 18.264250000000175,
+          "min": 14.368599999999788,
+          "max": 19.287600000000566
+        },
+        "vmDebug": {
+          "median": 21.22994999999969,
+          "min": 17.70129999999972,
+          "max": 22.859599999999773
+        },
+        "tree": {
+          "median": 52.54414999999972,
+          "min": 46.61689999999999,
+          "max": 56.15310000000045
+        },
+        "speedup": 2.8929224247096297,
+        "vmMips": 165.33683862798398,
+        "treeMnps": 52.384746922350345,
+        "debugOverhead": 1.1688570170126196
+      },
+      {
+        "program": "nbody",
+        "what": "A small n-body simulation: floating-point arithmetic, sqrt and map fields.",
+        "instructions": 3939765,
+        "nodes": 3198717,
+        "vm": {
+          "median": 44.82639999999992,
+          "min": 39.459099999999125,
+          "max": 50.5634
+        },
+        "vmFlat": {
+          "median": 42.94309999999996,
+          "min": 35.74330000000009,
+          "max": 52.2501000000002
+        },
+        "vmDebug": {
+          "median": 52.20225000000028,
+          "min": 36.57060000000001,
+          "max": 57.34349999999995
+        },
+        "tree": {
+          "median": 91.48510000000033,
+          "min": 71.43139999999948,
+          "max": 101.58440000000064
+        },
+        "speedup": 2.0408754662431177,
+        "vmMips": 87.88939107311778,
+        "treeMnps": 34.964349385856146,
+        "debugOverhead": 1.1645425463566195
+      },
+      {
+        "program": "records",
+        "what": "Records: maps used as structs with field reads and writes, as game entities are.",
+        "instructions": 2572433,
+        "nodes": 1966392,
+        "vm": {
+          "median": 24.080149999999776,
+          "min": 20.963200000000143,
+          "max": 30.361399999999776
+        },
+        "vmFlat": {
+          "median": 27.0954499999998,
+          "min": 20.67699999999968,
+          "max": 31.411699999998746
+        },
+        "vmDebug": {
+          "median": 29.44444999999905,
+          "min": 26.09099999999853,
+          "max": 33.99619999999959
+        },
+        "tree": {
+          "median": 41.2148500000003,
+          "min": 31.569900000000416,
+          "max": 50.64379999999983
+        },
+        "speedup": 1.7115694877316245,
+        "vmMips": 106.82794750032802,
+        "treeMnps": 47.71076444533914,
+        "debugOverhead": 1.2227685458769701
+      },
+      {
+        "program": "sieve",
+        "what": "Sieve of Eratosthenes: list indexing and assignment.",
+        "instructions": 5801109,
+        "nodes": 4588433,
+        "vm": {
+          "median": 39.008200000000215,
+          "min": 30.52810000000136,
+          "max": 45.18159999999989
+        },
+        "vmFlat": {
+          "median": 37.814400000000205,
+          "min": 31.230399999998554,
+          "max": 45.750600000001214
+        },
+        "vmDebug": {
+          "median": 43.58575000000019,
+          "min": 34.336700000001656,
+          "max": 54.322000000000116
+        },
+        "tree": {
+          "median": 97.75464999999986,
+          "min": 77.07550000000083,
+          "max": 112.04740000000129
+        },
+        "speedup": 2.5060025840720495,
+        "vmMips": 148.71511630887784,
+        "treeMnps": 46.93825818004573,
+        "debugOverhead": 1.117348403668971
+      },
+      {
+        "program": "sort",
+        "what": "Sorting seeded random numbers: built-in heavy.",
+        "instructions": 560453,
+        "nodes": 480392,
+        "vm": {
+          "median": 20.72529999999915,
+          "min": 18.06580000000031,
+          "max": 24.111000000000786
+        },
+        "vmFlat": {
+          "median": 19.03820000000087,
+          "min": 16.69890000000123,
+          "max": 23.539700000001176
+        },
+        "vmDebug": {
+          "median": 21.024250000000393,
+          "min": 16.973500000000058,
+          "max": 23.871000000001004
+        },
+        "tree": {
+          "median": 29.11265000000003,
+          "min": 21.584499999999025,
+          "max": 32.38709999999992
+        },
+        "speedup": 1.4046913675556554,
+        "vmMips": 27.04197285443506,
+        "treeMnps": 16.50114297393056,
+        "debugOverhead": 1.0144243991643669
+      },
+      {
+        "program": "strings",
+        "what": "Text: building, splitting, joining and counting words in a map.",
+        "instructions": 265974,
+        "nodes": 241876,
+        "vm": {
+          "median": 4.703499999999622,
+          "min": 3.6680000000014843,
+          "max": 8.543600000000879
+        },
+        "vmFlat": {
+          "median": 4.2957500000002256,
+          "min": 3.5107000000007247,
+          "max": 7.568400000000111
+        },
+        "vmDebug": {
+          "median": 5.336849999999686,
+          "min": 3.7065999999995256,
+          "max": 9.200000000000728
+        },
+        "tree": {
+          "median": 8.136600000000726,
+          "min": 6.84690000000046,
+          "max": 11.041799999999057
+        },
+        "speedup": 1.7299032635274543,
+        "vmMips": 56.54810247688347,
+        "treeMnps": 29.726912961185064,
+        "debugOverhead": 1.1346550441161083
+      }
+    ]
+  },
+  "exactness": {
+    "generatedSeeds": [
+      1,
+      400
+    ],
+    "models": [
+      "weighted",
+      "flat"
+    ],
+    "slices": [
+      1,
+      7,
+      100,
+      4096
+    ],
+    "programs": 422,
+    "checks": 800,
+    "exactOk": 800,
+    "shortOk": 800,
+    "sliceRuns": 3133,
+    "sliceOk": 3133,
+    "violationCount": 0,
+    "violations": [],
+    "skippedTooLong": 44
+  },
+  "memory": {
+    "repeats": 3,
+    "rows": [
+      {
+        "kind": "integer",
+        "count": 200000,
+        "v8": 10.34084,
+        "model": 8
+      },
+      {
+        "kind": "fractional number",
+        "count": 200000,
+        "v8": 26.33128,
+        "model": 8
+      },
+      {
+        "kind": "nil",
+        "count": 200000,
+        "v8": 10.3186,
+        "model": 8
+      },
+      {
+        "kind": "string, 2-7 chars",
+        "count": 200000,
+        "v8": 34.37144,
+        "model": 36.8889
+      },
+      {
+        "kind": "string, ~100 chars",
+        "count": 50000,
+        "v8": 65.29392,
+        "model": 221.5556
+      },
+      {
+        "kind": "empty list",
+        "count": 100000,
+        "v8": 76.02,
+        "model": 40
+      },
+      {
+        "kind": "list of 10 numbers",
+        "count": 50000,
+        "v8": 167.87936,
+        "model": 120
+      },
+      {
+        "kind": "map with 3 keys",
+        "count": 50000,
+        "v8": 225.3688,
+        "model": 192
+      },
+      {
+        "kind": "closure, 1 capture",
+        "count": 100000,
+        "v8": 105.704,
+        "model": 48
+      }
+    ]
+  },
+  "fuzz": {
+    "fuel": 100000,
+    "memoryLimit": 262144,
+    "sources": [
+      {
+        "source": "generated, hostile (hostility 0.3)",
+        "programs": 3000,
+        "compiled": 3000,
+        "rejected": 0,
+        "statuses": {
+          "string-too-long": 218,
+          "type": 1557,
+          "out_of_fuel": 339,
+          "arity": 459,
+          "division-by-zero": 93,
+          "done": 19,
+          "index": 151,
+          "call-depth": 95,
+          "key": 68,
+          "out-of-memory": 1
+        },
+        "maxFuelFraction": 1,
+        "maxMemoryFraction": 0.9996337890625
+      },
+      {
+        "source": "token mutations of generated programs",
+        "programs": 3000,
+        "compiled": 1082,
+        "rejected": 1918,
+        "statuses": {
+          "arity": 60,
+          "done": 370,
+          "type": 442,
+          "index": 29,
+          "string-too-long": 40,
+          "division-by-zero": 33,
+          "out_of_fuel": 73,
+          "value": 5,
+          "call-depth": 14,
+          "key": 6,
+          "uninitialized": 10
+        },
+        "maxFuelFraction": 1,
+        "maxMemoryFraction": 0.6489334106445312
+      },
+      {
+        "source": "character mutations of generated programs",
+        "programs": 3000,
+        "compiled": 117,
+        "rejected": 2883,
+        "statuses": {
+          "done": 74,
+          "out_of_fuel": 11,
+          "type": 15,
+          "arity": 8,
+          "call-depth": 3,
+          "division-by-zero": 3,
+          "string-too-long": 3
+        },
+        "maxFuelFraction": 1,
+        "maxMemoryFraction": 0.4496917724609375
+      },
+      {
+        "source": "random text",
+        "programs": 3000,
+        "compiled": 18,
+        "rejected": 2982,
+        "statuses": {
+          "done": 18
+        },
+        "maxFuelFraction": 0.00001,
+        "maxMemoryFraction": 0
+      }
+    ],
+    "hostExceptions": 0,
+    "internalErrors": 0,
+    "overBudget": 0,
+    "overMemory": 0,
+    "firstProblems": [],
+    "seconds": 5.915984299999996
+  },
+  "differential": {
+    "programs": 2000,
+    "seeds": [
+      400000,
+      401999
+    ],
+    "hostility": 0.04,
+    "compared": 1842,
+    "agreed": 1842,
+    "skippedFuel": 158,
+    "firstDisagreement": null
+  },
+  "fuelTime": {
+    "rows": [
+      {
+        "program": "agent",
+        "group": "benchmark",
+        "what": "A toy agent: each tick it reads its surroundings through the host and answers with a move.",
+        "flatNsPerUnit": 24.220348447383603,
+        "weightedNsPerUnit": 22.857395968100292,
+        "flatFuel": 463829,
+        "weightedFuel": 541829
+      },
+      {
+        "program": "closures",
+        "group": "benchmark",
+        "what": "Higher-order functions: map, filter and reduce with closures.",
+        "flatNsPerUnit": 9.014639484490806,
+        "weightedNsPerUnit": 6.52842276091158,
+        "flatFuel": 2540390,
+        "weightedFuel": 3030441
+      },
+      {
+        "program": "fib",
+        "group": "benchmark",
+        "what": "Recursive Fibonacci: function calls and integer arithmetic.",
+        "flatNsPerUnit": 7.074307393444451,
+        "weightedNsPerUnit": 5.559649782049431,
+        "flatFuel": 2670636,
+        "weightedFuel": 3156206
+      },
+      {
+        "program": "loops",
+        "group": "benchmark",
+        "what": "Nested numeric loops: the interpreter's inner loop with locals and arithmetic.",
+        "flatNsPerUnit": 6.69527571142708,
+        "weightedNsPerUnit": 6.684348896028219,
+        "flatFuel": 3003013,
+        "weightedFuel": 3003015
+      },
+      {
+        "program": "nbody",
+        "group": "benchmark",
+        "what": "A small n-body simulation: floating-point arithmetic, sqrt and map fields.",
+        "flatNsPerUnit": 9.910159616117895,
+        "weightedNsPerUnit": 9.378201332457015,
+        "flatFuel": 3939765,
+        "weightedFuel": 3978812
+      },
+      {
+        "program": "records",
+        "group": "benchmark",
+        "what": "Records: maps used as structs with field reads and writes, as game entities are.",
+        "flatNsPerUnit": 8.382531245710409,
+        "weightedNsPerUnit": 9.130926317708132,
+        "flatFuel": 2572433,
+        "weightedFuel": 2578435
+      },
+      {
+        "program": "sieve",
+        "group": "benchmark",
+        "what": "Sieve of Eratosthenes: list indexing and assignment.",
+        "flatNsPerUnit": 6.796545281255354,
+        "weightedNsPerUnit": 5.85717425583599,
+        "flatFuel": 5801109,
+        "weightedFuel": 5951112
+      },
+      {
+        "program": "sort",
+        "group": "benchmark",
+        "what": "Sorting seeded random numbers: built-in heavy.",
+        "flatNsPerUnit": 36.82217777405049,
+        "weightedNsPerUnit": 8.514604379894907,
+        "flatFuel": 560453,
+        "weightedFuel": 2640475
+      },
+      {
+        "program": "strings",
+        "group": "benchmark",
+        "what": "Text: building, splitting, joining and counting words in a map.",
+        "flatNsPerUnit": 16.44709633271703,
+        "weightedNsPerUnit": 14.046590944278428,
+        "flatFuel": 265974,
+        "weightedFuel": 419867
+      },
+      {
+        "program": "string-compare",
+        "group": "adversarial",
+        "what": "== on two equal 65,537-character strings built separately",
+        "flatNsPerUnit": 181.65216813857924,
+        "weightedNsPerUnit": 3.8501370543818494,
+        "flatFuel": 30118,
+        "weightedFuel": 1585502
+      },
+      {
+        "program": "string-order",
+        "group": "adversarial",
+        "what": "< on two 65,536-character strings that differ at the end",
+        "flatNsPerUnit": 291.96161763721176,
+        "weightedNsPerUnit": 4.213302789902024,
+        "flatFuel": 30118,
+        "weightedFuel": 1585502
+      },
+      {
+        "program": "sort-strings",
+        "group": "adversarial",
+        "what": "sort() of 1,000 strings of 1,000 characters with a long common prefix",
+        "flatNsPerUnit": 152.20602914751362,
+        "weightedNsPerUnit": 10.285459992186182,
+        "flatFuel": 130234,
+        "weightedFuel": 1842640
+      },
+      {
+        "program": "split",
+        "group": "adversarial",
+        "what": "split() of a 200,000-character string",
+        "flatNsPerUnit": 150125.17241379226,
+        "weightedNsPerUnit": 8.168963250130407,
+        "flatFuel": 290,
+        "weightedFuel": 5513625
+      },
+      {
+        "program": "join",
+        "group": "adversarial",
+        "what": "join() of 10,000 strings",
+        "flatNsPerUnit": 112.85959639330243,
+        "weightedNsPerUnit": 11.671091810076243,
+        "flatFuel": 60554,
+        "weightedFuel": 558174
+      },
+      {
+        "program": "str-of-list",
+        "group": "adversarial",
+        "what": "str() of a list of 5,000 numbers",
+        "flatNsPerUnit": 575.5020578172072,
+        "weightedNsPerUnit": 21.474512526985958,
+        "flatFuel": 40334,
+        "weightedFuel": 1031134
+      },
+      {
+        "program": "index-of",
+        "group": "adversarial",
+        "what": "index_of() searching a 65,536-character string",
+        "flatNsPerUnit": 256.84168655566543,
+        "weightedNsPerUnit": 3.270394849735719,
+        "flatFuel": 2514,
+        "weightedFuel": 169001
+      },
+      {
+        "program": "map-keys",
+        "group": "adversarial",
+        "what": "keys() of a 5,000-key map",
+        "flatNsPerUnit": 54.88060418218338,
+        "weightedNsPerUnit": 6.477287594926084,
+        "flatFuel": 45814,
+        "weightedFuel": 321014
+      },
+      {
+        "program": "map-loop",
+        "group": "adversarial",
+        "what": "for over a 5,000-key map (the loop copies the keys first)",
+        "flatNsPerUnit": 7.8122363270887325,
+        "weightedNsPerUnit": 10.269100615069615,
+        "flatFuel": 3045914,
+        "weightedFuel": 3320914
+      },
+      {
+        "program": "slice-list",
+        "group": "adversarial",
+        "what": "slice() copying a 50,000-item list",
+        "flatNsPerUnit": 29.19608456386783,
+        "weightedNsPerUnit": 4.791065309178534,
+        "flatFuel": 300554,
+        "weightedFuel": 1850674
+      },
+      {
+        "program": "host-copy",
+        "group": "adversarial",
+        "what": "passing a 5,000-item list to a host capability (copied out each call)",
+        "flatNsPerUnit": 795.8872810358513,
+        "weightedNsPerUnit": 26.104099747681335,
+        "flatFuel": 31512,
+        "weightedFuel": 789512
+      },
+      {
+        "program": "memory-walks",
+        "group": "adversarial",
+        "what": "allocating garbage next to a 60,000-item live list with little headroom (many heap walks)",
+        "flatNsPerUnit": 12.896160409287916,
+        "weightedNsPerUnit": 9.074171723772615,
+        "flatFuel": 620014,
+        "weightedFuel": 783223
+      },
+      {
+        "program": "insert-front",
+        "group": "adversarial",
+        "what": "insert() at the front of a 20,000-item list (shifts every item)",
+        "flatNsPerUnit": 18.872802061653818,
+        "weightedNsPerUnit": 4.665512307793092,
+        "flatFuel": 123013,
+        "weightedFuel": 518614
+      }
+    ],
+    "runs": 5,
+    "hostCalls": [
+      {
+        "what": "no arguments, returns nil",
+        "nsPerCall": 74.22400000003108
+      },
+      {
+        "what": "one number argument, returns nil",
+        "nsPerCall": 114.76650000004156
+      },
+      {
+        "what": "no arguments, returns a map of three fields (one a two-item list)",
+        "nsPerCall": 579.2424999999639
+      }
+    ],
+    "spread": {
+      "flat": {
+        "min": 6.69527571142708,
+        "p50": 26.708216505625717,
+        "p95": 784.8680198749189,
+        "max": 150125.17241379226,
+        "worstOverTypical": 5620.93587874617
+      },
+      "weighted": {
+        "min": 3.270394849735719,
+        "p50": 8.341783815012658,
+        "p95": 22.788251796044573,
+        "max": 26.104099747681335,
+        "worstOverTypical": 3.129318659721431
+      }
+    },
+    "validation": {
+      "seeds": [
+        500000,
+        500599
+      ],
+      "programs": 164,
+      "minMsPerSample": 4,
+      "flat": {
+        "min": 6.003834923901053,
+        "p50": 22.126389026706192,
+        "p95": 88.21182363458112,
+        "max": 251.28976287075307,
+        "worstOverTypical": 11.357016391940428
+      },
+      "weighted": {
+        "min": 5.929947560477777,
+        "p50": 17.73393666160912,
+        "p95": 44.54659372436645,
+        "max": 73.30769486882512,
+        "worstOverTypical": 4.133751928161754
+      },
+      "byHostCalls": {
+        "most": 35.258943153883415,
+        "fewest": 9.736969900744896,
+        "mostCallsPer1000": 30.046224961479197,
+        "fewestCallsPer1000": 2.430724355858046
+      }
+    },
+    "worstMsPerMillion": {
+      "flat": 150125.17241379226,
+      "weighted": 73.30769486882512
+    }
+  },
+  "determinism": {
+    "seeds": [
+      1,
+      300
+    ],
+    "rngSeed": 7,
+    "hash": "6bc88b59fb1192c6af17ee428e32da94b47ac44c5e75e8d9876ce8a50a5bd1da",
+    "processes": [
+      {
+        "code": "typescript",
+        "flags": [],
+        "hash": "6bc88b59fb1192c6af17ee428e32da94b47ac44c5e75e8d9876ce8a50a5bd1da",
+        "matches": true
+      },
+      {
+        "code": "typescript",
+        "flags": [
+          "--max-semi-space-size=1"
+        ],
+        "hash": "6bc88b59fb1192c6af17ee428e32da94b47ac44c5e75e8d9876ce8a50a5bd1da",
+        "matches": true
+      },
+      {
+        "code": "javascript",
+        "flags": [],
+        "hash": "6bc88b59fb1192c6af17ee428e32da94b47ac44c5e75e8d9876ce8a50a5bd1da",
+        "matches": true
+      },
+      {
+        "code": "javascript",
+        "flags": [
+          "--jitless"
+        ],
+        "hash": "6bc88b59fb1192c6af17ee428e32da94b47ac44c5e75e8d9876ce8a50a5bd1da",
+        "matches": true
+      }
+    ],
+    "slice": 97,
+    "sliced": {
+      "programs": 300,
+      "equal": 300,
+      "first": null
+    }
+  }
+}

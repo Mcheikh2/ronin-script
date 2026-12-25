@@ -50,7 +50,7 @@ export interface BarRow {
 export function barChart(f: Frame & { rows: readonly BarRow[]; ref?: { value: number; label: string }; axisLabel: string }): string {
   const width = 760;
   const rowH = 30;
-  const top = 92;
+  const top = f.ref !== undefined ? 104 : 92;
   const labelW = 150;
   const plotW = width - 28 - labelW - 90;
   const height = top + f.rows.length * rowH + 74;
@@ -95,7 +95,7 @@ export function dumbbellLog(f: Frame & { rows: readonly PairRow[]; aLabel: strin
   let top = 112;
   const groups = [...new Set(f.rows.map((r) => r.group ?? ""))];
   const groupGap = 26;
-  const height = top + f.rows.length * rowH + groups.length * groupGap + 64;
+  const height = top + f.rows.length * rowH + groups.length * groupGap + 80;
   const values = f.rows.flatMap((r) => [r.a, r.b]).filter((v) => v > 0);
   const lo = 10 ** Math.floor(Math.log10(Math.min(...values)));
   const hi = 10 ** Math.ceil(Math.log10(Math.max(...values)));
@@ -107,7 +107,7 @@ export function dumbbellLog(f: Frame & { rows: readonly PairRow[]; aLabel: strin
   out.push(`<text x="${28 + labelW + 12}" y="94" font-family="${SERIF}" font-size="13" fill="${INK}">${esc(f.aLabel)}</text>`);
   out.push(`<circle cx="${28 + labelW + 230}" cy="90" r="5" fill="${BLUE}"/>`);
   out.push(`<text x="${28 + labelW + 242}" y="94" font-family="${SERIF}" font-size="13" fill="${INK}">${esc(f.bLabel)}</text>`);
-  const plotBottom = height - 64;
+  const plotBottom = height - 80;
   for (let d = lo; d <= hi * 1.0001; d *= 10) {
     out.push(`<line x1="${x(d)}" y1="${top - 6}" x2="${x(d)}" y2="${plotBottom}" stroke="${FAINT}" stroke-width="0.6"/>`);
     out.push(`<text x="${x(d)}" y="${plotBottom + 16}" font-family="${MONO}" font-size="11.5" fill="${MUTED}" text-anchor="middle">${trim(d)}</text>`);
@@ -158,9 +158,9 @@ export function pairedBars(f: Frame & { rows: readonly PairRow[]; aLabel: string
     const y = top + i * rowH;
     out.push(`<text x="${28 + labelW - 10}" y="${y + 24}" font-family="${MONO}" font-size="12.5" fill="${INK}" text-anchor="end">${esc(r.label)}</text>`);
     out.push(`<rect x="${x(0)}" y="${y + 5}" width="${Math.max(1, x(r.a) - x(0))}" height="13" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`);
-    out.push(`<text x="${x(r.a) + 5}" y="${y + 16}" font-family="${MONO}" font-size="11.5" fill="${INK}">${trim(r.a)}</text>`);
+    out.push(`<text x="${x(r.a) + 5}" y="${y + 16}" font-family="${MONO}" font-size="11.5" fill="${INK}">${r.a.toFixed(1)}</text>`);
     out.push(`<rect x="${x(0)}" y="${y + 20}" width="${Math.max(1, x(r.b) - x(0))}" height="13" fill="${BLUE}"/>`);
-    out.push(`<text x="${x(r.b) + 5}" y="${y + 31}" font-family="${MONO}" font-size="11.5" fill="${INK}">${trim(r.b)}</text>`);
+    out.push(`<text x="${x(r.b) + 5}" y="${y + 31}" font-family="${MONO}" font-size="11.5" fill="${INK}">${r.b.toFixed(1)}</text>`);
   });
   return out.concat(footer(width, height, f)).join("\n");
 }

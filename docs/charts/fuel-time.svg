@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="728" viewBox="0 0 760 728" role="img" aria-label="What one unit of fuel costs in time">
+<rect width="760" height="728" fill="#f5f0e3"/>
+<text x="28" y="36" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="20" fill="#1d1b17">What one unit of fuel costs in time</text>
+<text x="28" y="58" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13.5" font-style="italic" fill="#6b6455">Nanoseconds of host time per fuel unit. A good budget keeps every program close together.</text>
+<line x1="28" y1="70" x2="732" y2="70" stroke="#1d1b17" stroke-width="0.8"/>
+<circle cx="198" cy="90" r="5" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<text x="210" y="94" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" fill="#1d1b17">flat: one unit per instruction</text>
+<circle cx="428" cy="90" r="5" fill="#1f3d8a"/>
+<text x="440" y="94" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" fill="#1d1b17">weighted: the default cost model</text>
+<line x1="198" y1="106" x2="198" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="198" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">1</text>
+<line x1="285" y1="106" x2="285" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="285" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">10</text>
+<line x1="372" y1="106" x2="372" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="372" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">100</text>
+<line x1="459" y1="106" x2="459" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="459" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">1,000</text>
+<line x1="546" y1="106" x2="546" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="546" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">10,000</text>
+<line x1="633" y1="106" x2="633" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="633" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">100,000</text>
+<line x1="720" y1="106" x2="720" y2="648" stroke="#d8cfba" stroke-width="0.6"/>
+<text x="720" y="664" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="11.5" fill="#6b6455" text-anchor="middle">1,000,000</text>
+<text x="459" y="682" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="12.5" font-style="italic" fill="#6b6455" text-anchor="middle">nanoseconds per fuel unit (log scale)</text>
+<text x="28" y="122" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" font-style="italic" fill="#6b6455">Benchmarks</text>
+<text x="188" y="145" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">agent</text>
+<line x1="318.42369365626155" y1="141" x2="316.23532740836794" y2="141" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="318.42369365626155" cy="141" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="316.23532740836794" cy="141" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="167" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">closures</text>
+<line x1="281.08050758118947" y1="163" x2="268.88831951205344" y2="163" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="281.08050758118947" cy="163" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="268.88831951205344" cy="163" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="189" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">fib</text>
+<line x1="271.92250163958914" y1="185" x2="262.8191268462896" y2="185" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="271.92250163958914" cy="185" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="262.8191268462896" cy="185" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="211" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">loops</text>
+<line x1="269.84185653863364" y1="207" x2="269.7801425901596" y2="207" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="269.84185653863364" cy="207" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="269.7801425901596" cy="207" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="233" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">nbody</text>
+<line x1="284.65901649987234" y1="229" x2="282.5744010234646" y2="229" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="284.65901649987234" cy="229" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="282.5744010234646" cy="229" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="255" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">records</text>
+<line x1="278.33364074069243" y1="251" x2="281.5647909270641" y2="251" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="278.33364074069243" cy="251" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="281.5647909270641" cy="251" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="277" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">sieve</text>
+<line x1="270.40907467759496" y1="273" x2="264.7888686014682" y2="273" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="270.40907467759496" cy="273" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="264.7888686014682" cy="273" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="299" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">sort</text>
+<line x1="334.2515239253232" y1="295" x2="278.92430922362064" y2="295" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="334.2515239253232" cy="295" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="278.92430922362064" cy="295" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="321" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">strings</text>
+<line x1="303.7997635447806" y1="317" x2="297.83867137660184" y2="317" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="303.7997635447806" cy="317" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="297.83867137660184" cy="317" r="4.6" fill="#1f3d8a"/>
+<text x="28" y="346" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="13" font-style="italic" fill="#6b6455">Adversarial programs</text>
+<text x="188" y="369" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string-compare</text>
+<line x1="394.553930966435" y1="365" x2="248.9364284850326" y2="365" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="394.553930966435" cy="365" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="248.9364284850326" cy="365" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="391" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">string-order</text>
+<line x1="412.48334122693973" y1="387" x2="252.34217236949948" y2="387" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="412.48334122693973" cy="387" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="252.34217236949948" cy="387" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="413" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">sort-strings</text>
+<line x1="387.8715714668406" y1="409" x2="286.06346357298116" y2="409" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="387.8715714668406" cy="409" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="286.06346357298116" cy="409" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="435" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">split</text>
+<line x1="648.3514561690158" y1="431" x2="277.35852397968375" y2="431" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="648.3514561690158" cy="431" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="277.35852397968375" cy="431" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="457" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">join</text>
+<line x1="376.5708488753196" y1="453" x2="290.8386992323603" y2="453" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="376.5708488753196" cy="453" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="290.8386992323603" cy="453" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="479" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">str-of-list</text>
+<line x1="438.1240786357956" y1="475" x2="313.8773283265683" y2="475" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="438.1240786357956" cy="475" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="313.8773283265683" cy="475" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="501" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">index-of</text>
+<line x1="407.6408996359186" y1="497" x2="242.7702165461835" y2="497" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="407.6408996359186" cy="497" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="242.7702165461835" cy="497" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="523" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">map-keys</text>
+<line x1="349.32944289805766" y1="519" x2="268.59120669323937" y2="519" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="349.32944289805766" cy="519" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="268.59120669323937" cy="519" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="545" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">map-loop</text>
+<line x1="275.6714574169316" y1="541" x2="286.0033195855208" y2="541" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="275.6714574169316" cy="541" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="286.0033195855208" cy="541" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="567" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">slice-list</text>
+<line x1="325.4832413201849" y1="563" x2="257.19759191378427" y2="563" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="325.4832413201849" cy="563" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="257.19759191378427" cy="563" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="589" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">host-copy</text>
+<line x1="450.37408609911324" y1="585" x2="321.25365866500016" y2="585" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="450.37408609911324" cy="585" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="321.25365866500016" cy="585" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="611" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">memory-walks</text>
+<line x1="294.61005710374985" y1="607" x2="281.3292084601664" y2="607" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="294.61005710374985" cy="607" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="281.3292084601664" cy="607" r="4.6" fill="#1f3d8a"/>
+<text x="188" y="633" font-family="Inconsolata, 'Cascadia Mono', Consolas, monospace" font-size="12.5" fill="#1d1b17" text-anchor="end">insert-front</text>
+<line x1="308.99776549838134" y1="629" x2="256.19424253219046" y2="629" stroke="#6b6455" stroke-width="0.8"/>
+<circle cx="308.99776549838134" cy="629" r="4.6" fill="#f5f0e3" stroke="#1d1b17" stroke-width="1.3"/>
+<circle cx="256.19424253219046" cy="629" r="4.6" fill="#1f3d8a"/>
+<line x1="28" y1="698" x2="732" y2="698" stroke="#d8cfba" stroke-width="0.8"/>
+<text x="28" y="715" font-family="'Libertinus Serif', 'Iowan Old Style', Georgia, serif" font-size="11.5" fill="#6b6455">Median of 5 runs per program. Measured 2026-12-25 on AMD Ryzen 9 7900X 12-Core Processor, Node v24.21.0.</text>
+</svg>
