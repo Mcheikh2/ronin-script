@@ -1,0 +1,322 @@
+import { ScriptPanic } from "./diagnostics.ts";
+import { listSize, SIZE, stringSize } from "./memory.ts";
+import type { Rng } from "./rng.ts";
+import { aType, display, RList, RMap, typeName, type Value } from "./values.ts";
+
+/**
+ * What a built-in may ask of the engine running it. A built-in charges fuel for its work and reserves
+ * memory for what it creates *before* it changes anything a script can see, so that an engine can undo
+ * the whole call when the fuel left cannot pay for it.
+ */
+export interface BuiltinContext {
+  /** Charge extra fuel for work that grows with the input. May throw `NEED_FUEL`. */
+  charge(units: number): void;
+  /** Account bytes about to be allocated. May throw `NEED_FUEL` or an `out-of-memory` panic. */
+  reserve(bytes: number): void;
+  readonly rng: Rng;
+  readonly maxStringLength: number;
+}
+
+export interface BuiltinDef {
+  readonly name: string;
+  readonly min: number;
+  readonly max: number;
+  readonly signature: string;
+  readonly doc: string;
+  /** Arguments beyond `argc` are `null`. */
+  readonly call: (ctx: BuiltinContext, argc: number, a: Value, b: Value, c: Value) => Value;
+}
+
+// ----- argument helpers ------------------------------------------------------------------------
+
+function wrongType(fn: string, which: string, expected: string, got: Value): ScriptPanic {
+  return new ScriptPanic("type", `${fn}() expects ${expected} as its ${which} argument, got ${aType(got)}`);
+}
+
+function num(fn: string, which: string, v: Value): number {
+  if (typeof v !== "number") throw wrongType(fn, which, "a number", v);
+  return v;
+}
+
+function list(fn: string, which: string, v: Value): RList {
+  if (!(v instanceof RList)) throw wrongType(fn, which, "a list", v);
+  return v;
+}
+
+function map(fn: string, which: string, v: Value): RMap {
+  if (!(v instanceof RMap)) throw wrongType(fn, which, "a map", v);
+  return v;
+}
+
+function str(fn: string, which: string, v: Value): string {
+  if (typeof v !== "string") throw wrongType(fn, which, "a string", v);
+  return v;
+}
+
+/** An integer index into a sequence of `length` items; negative counts from the end. */
+function seqIndex(fn: string, v: Value, length: number, allowEnd: boolean): number {
+  if (typeof v !== "number" || !Number.isInteger(v)) {
+    throw new ScriptPanic("index", `${fn}() needs a whole number as the index, got ${typeof v === "number" ? v : aType(v)}`);
+  }
+  const i = v < 0 ? v + length : v;
+  const hi = allowEnd ? length : length - 1;
+  if (i < 0 || i > hi) {
+    throw new ScriptPanic("index", `${fn}(): index ${v} is out of range for a length of ${length}`);
+  }
+  return i;
+}
+
+function checkLength(ctx: BuiltinContext, length: number, what: string): void {
+  if (length > ctx.maxStringLength) {
+    throw new ScriptPanic("string-too-long", `${what} would be ${length} characters long; the limit is ${ctx.maxStringLength}`);
+  }
+}
+
+/** Work units per fuel unit for linear-time built-ins. */
+const PER_FUEL = 16;
+const linear = (n: number): number => (n <= PER_FUEL ? 0 : Math.ceil(n / PER_FUEL));
+
+/** A total order: NaN sorts after every other number, so the comparator stays consistent. */
+function sortCompare(a: Value, b: Value): number {
+  if (typeof a === "number" && typeof b === "number") {
+    if (a !== a) return b !== b ? 0 : 1;
+    if (b !== b) return -1;
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
+  throw new ScriptPanic("type", `sort() can only order numbers with numbers or strings with strings, got ${aType(a)} and ${aType(b)}`);
+}
+
+// ----- the table -------------------------------------------------------------------------------
+
+const DEFS: BuiltinDef[] = [
+  {
+    name: "len", min: 1, max: 1, signature: "len(x)", doc: "Number of items in a list or map, or characters in a string.",
+    call: (_ctx, _n, a) => {
+      if (typeof a === "string") return a.length;
+      if (a instanceof RList) return a.items.length;
+      if (a instanceof RMap) return a.entries.size;
+      throw wrongType("len", "first", "a list, map or string", a);
+    },
+  },
+  {
+    name: "push", min: 2, max: 2, signature: "push(list, value)", doc: "Append a value to the end of a list. Returns nil.",
+    call: (ctx, _n, a, b) => {
+      const xs = list("push", "first", a);
+      ctx.reserve(SIZE.SLOT);
+      xs.items.push(b);
+      return null;
+    },
+  },
+  {
+    name: "pop", min: 1, max: 1, signature: "pop(list)", doc: "Remove and return the last item of a list.",
+    call: (_ctx, _n, a) => {
+      const xs = list("pop", "first", a);
+      if (xs.items.length === 0) throw new ScriptPanic("index", "pop() on an empty list");
+      return xs.items.pop()!;
+    },
+  },
+  {
+    name: "insert", min: 3, max: 3, signature: "insert(list, index, value)", doc: "Insert a value before position index (len(list) appends).",
+    call: (ctx, _n, a, b, c) => {
+      const xs = list("insert", "first", a);
+      const i = seqIndex("insert", b, xs.items.length, true);
+      ctx.charge(linear(xs.items.length - i));
+      ctx.reserve(SIZE.SLOT);
+      xs.items.splice(i, 0, c);
+      return null;
+    },
+  },
+  {
+    name: "remove", min: 2, max: 2, signature: "remove(list, index)", doc: "Remove and return the item at index.",
+    call: (ctx, _n, a, b) => {
+      const xs = list("remove", "first", a);
+      const i = seqIndex("remove", b, xs.items.length, false);
+      ctx.charge(linear(xs.items.length - i));
+      return xs.items.splice(i, 1)[0]!;
+    },
+  },
+  {
+    name: "keys", min: 1, max: 1, signature: "keys(map)", doc: "A new list of the map's keys, in insertion order.",
+    call: (ctx, _n, a) => {
+      const m = map("keys", "first", a);
+      ctx.charge(linear(m.entries.size));
+      ctx.reserve(listSize(m.entries.size));
+      return new RList([...m.entries.keys()]);
+    },
+  },
+  {
+    name: "has", min: 2, max: 2, signature: "has(map, key)", doc: "true if the map has the key.",
+    call: (_ctx, _n, a, b) => map("has", "first", a).entries.has(str("has", "second", b)),
+  },
+  {
+    name: "get", min: 2, max: 3, signature: "get(map, key, default)", doc: "The value for key, or default (nil if omitted) when the key is missing.",
+    call: (_ctx, _n, a, b, c) => {
+      const m = map("get", "first", a);
+      const k = str("get", "second", b);
+      const v = m.entries.get(k);
+      return v === undefined ? c : v;
+    },
+  },
+  {
+    name: "delete", min: 2, max: 2, signature: "delete(map, key)", doc: "Remove a key. Returns true if it was there.",
+    call: (_ctx, _n, a, b) => map("delete", "first", a).entries.delete(str("delete", "second", b)),
+  },
+  {
+    name: "str", min: 1, max: 1, signature: "str(value)", doc: "Text form of any value.",
+    call: (ctx, _n, a) => {
+      if (typeof a === "string") return a;
+      const s = display(a, ctx.maxStringLength);
+      ctx.charge(linear(s.length));
+      ctx.reserve(stringSize(s.length));
+      return s;
+    },
+  },
+  {
+    name: "num", min: 1, max: 1, signature: "num(text)", doc: "The number written in a string, or nil if it is not a number.",
+    call: (ctx, _n, a) => {
+      if (typeof a === "number") return a;
+      const s = str("num", "first", a);
+      ctx.charge(linear(s.length));
+      const t = s.trim();
+      if (!/^[+-]?(\d+(\.\d+)?([eE][+-]?\d+)?|0[xX][0-9a-fA-F]+)$/.test(t)) return null;
+      const v = t.startsWith("0x") || t.startsWith("0X") ? parseInt(t.slice(2), 16) : Number(t);
+      return Number.isFinite(v) ? v : null;
+    },
+  },
+  {
+    name: "type", min: 1, max: 1, signature: "type(value)", doc: "\"nil\", \"bool\", \"number\", \"string\", \"list\", \"map\" or \"function\".",
+    call: (_ctx, _n, a) => typeName(a),
+  },
+  { name: "floor", min: 1, max: 1, signature: "floor(x)", doc: "Largest whole number not above x.", call: (_c, _n, a) => Math.floor(num("floor", "first", a)) },
+  { name: "ceil", min: 1, max: 1, signature: "ceil(x)", doc: "Smallest whole number not below x.", call: (_c, _n, a) => Math.ceil(num("ceil", "first", a)) },
+  {
+    name: "round", min: 1, max: 1, signature: "round(x)", doc: "Nearest whole number; halves round up.",
+    call: (_c, _n, a) => Math.round(num("round", "first", a)),
+  },
+  { name: "abs", min: 1, max: 1, signature: "abs(x)", doc: "Absolute value.", call: (_c, _n, a) => Math.abs(num("abs", "first", a)) },
+  {
+    name: "sqrt", min: 1, max: 1, signature: "sqrt(x)", doc: "Square root (IEEE 754, correctly rounded). x must not be negative.",
+    call: (_c, _n, a) => {
+      const x = num("sqrt", "first", a);
+      if (x < 0) throw new ScriptPanic("value", `sqrt() of a negative number (${x})`);
+      return Math.sqrt(x);
+    },
+  },
+  {
+    name: "min", min: 2, max: 2, signature: "min(a, b)", doc: "The smaller of two numbers.",
+    call: (_c, _n, a, b) => {
+      const x = num("min", "first", a), y = num("min", "second", b);
+      return y < x ? y : x;
+    },
+  },
+  {
+    name: "max", min: 2, max: 2, signature: "max(a, b)", doc: "The larger of two numbers.",
+    call: (_c, _n, a, b) => {
+      const x = num("max", "first", a), y = num("max", "second", b);
+      return y > x ? y : x;
+    },
+  },
+  {
+    name: "clamp", min: 3, max: 3, signature: "clamp(x, lo, hi)", doc: "x limited to the range [lo, hi].",
+    call: (_c, _n, a, b, c) => {
+      const x = num("clamp", "first", a), lo = num("clamp", "second", b), hi = num("clamp", "third", c);
+      return x < lo ? lo : x > hi ? hi : x;
+    },
+  },
+  {
+    name: "rand", min: 0, max: 1, signature: "rand() / rand(n)", doc: "Seeded random: a number in [0, 1), or a whole number in [0, n).",
+    call: (ctx, argc, a) => {
+      if (argc === 0) return ctx.rng.nextFloat();
+      const n = num("rand", "first", a);
+      if (!Number.isInteger(n) || n < 1 || n > 4294967296) {
+        throw new ScriptPanic("value", `rand(n) needs a whole number n between 1 and 2^32, got ${n}`);
+      }
+      return ctx.rng.nextBelow(n);
+    },
+  },
+  {
+    name: "slice", min: 2, max: 3, signature: "slice(seq, start, end)", doc: "A new list or string with items start up to (not including) end.",
+    call: (ctx, argc, a, b, c) => {
+      if (typeof a !== "string" && !(a instanceof RList)) throw wrongType("slice", "first", "a list or a string", a);
+      const length = typeof a === "string" ? a.length : a.items.length;
+      const from = seqIndex("slice", b, length, true);
+      const to = argc < 3 || c === null ? length : seqIndex("slice", c, length, true);
+      const n = Math.max(0, to - from);
+      ctx.charge(linear(n));
+      if (typeof a === "string") {
+        ctx.reserve(stringSize(n));
+        return a.slice(from, Math.max(from, to));
+      }
+      ctx.reserve(listSize(n));
+      return new RList(a.items.slice(from, Math.max(from, to)));
+    },
+  },
+  {
+    name: "join", min: 1, max: 2, signature: "join(list, separator)", doc: "Join a list of strings with a separator (\"\" if omitted).",
+    call: (ctx, argc, a, b) => {
+      const xs = list("join", "first", a);
+      const sep = argc < 2 ? "" : str("join", "second", b);
+      let total = Math.max(0, xs.items.length - 1) * sep.length;
+      for (const item of xs.items) {
+        if (typeof item !== "string") {
+          throw new ScriptPanic("type", `join() needs a list of strings, but it holds ${aType(item)}`, "convert items with str() first");
+        }
+        total += item.length;
+      }
+      checkLength(ctx, total, "the joined string");
+      ctx.charge(linear(total + xs.items.length));
+      ctx.reserve(stringSize(total));
+      return (xs.items as string[]).join(sep);
+    },
+  },
+  {
+    name: "split", min: 2, max: 2, signature: "split(text, separator)", doc: "A list of the parts of text between separators.",
+    call: (ctx, _n, a, b) => {
+      const s = str("split", "first", a);
+      const sep = str("split", "second", b);
+      if (sep.length === 0) throw new ScriptPanic("value", "split() needs a separator that is not empty");
+      ctx.charge(linear(s.length));
+      const parts = s.split(sep);
+      let bytes = listSize(parts.length);
+      for (const p of parts) bytes += stringSize(p.length);
+      ctx.reserve(bytes);
+      return new RList(parts);
+    },
+  },
+  {
+    name: "index_of", min: 2, max: 2, signature: "index_of(seq, value)", doc: "Position of the first match in a list or string, or -1.",
+    call: (ctx, _n, a, b) => {
+      if (typeof a === "string") {
+        const needle = str("index_of", "second", b);
+        ctx.charge(linear(a.length));
+        return a.indexOf(needle);
+      }
+      const xs = list("index_of", "first", a);
+      ctx.charge(linear(xs.items.length));
+      return xs.items.indexOf(b);
+    },
+  },
+  {
+    name: "sort", min: 1, max: 1, signature: "sort(list)", doc: "Sort a list of numbers or of strings in place (stable). Returns nil.",
+    call: (ctx, _n, a) => {
+      const xs = list("sort", "first", a);
+      const n = xs.items.length;
+      // Check the element types first, so a failing sort leaves the list untouched.
+      if (n > 1) {
+        const kind = typeof xs.items[0];
+        for (const v of xs.items) {
+          if (typeof v !== kind || (kind !== "number" && kind !== "string")) sortCompare(xs.items[0]!, v);
+        }
+      }
+      ctx.charge(linear(n * Math.max(1, Math.ceil(Math.log2(n + 1)))));
+      xs.items.sort(sortCompare);
+      return null;
+    },
+  },
+];
+
+export const BUILTINS: readonly BuiltinDef[] = DEFS;
+
+/** Name to index in `BUILTINS`. */
+export const BUILTIN_INDEX: ReadonlyMap<string, number> = new Map(DEFS.map((d, i) => [d.name, i]));

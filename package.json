@@ -1,0 +1,32 @@
+{
+  "name": "ronin-script",
+  "version": "0.1.0",
+  "description": "A small scripting language that is safe to embed: Pratt parser, bytecode compiler and a stack VM with fuel, deterministic memory accounting, explicit capabilities and a debugger.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "scripts": {},
+  "devDependencies": {
+    "@fontsource/inconsolata": "6.0.0",
+    "@fontsource/libertinus-serif": "6.0.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}
