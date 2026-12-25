@@ -29,15 +29,29 @@ flowchart LR
 | `src/parser.ts` | Recursive-descent statements and a Pratt (top-down operator precedence) expression parser. Limits nesting depth and tree depth so no later pass can overflow the host stack. |
 | `src/resolver.ts` | Scopes, local slots, globals, captures, `use` imports, built-in calls; "did you mean" suggestions; the rule that captured locals are never reassigned. Shared by both engines, so they accept exactly the same programs. |
 | `src/opcodes.ts` | Opcode numbers, operand counts and names. |
+| `src/program.ts` | The compiled `Program`: function prototypes, constants, globals, imports, local ranges. |
 | `src/compiler.ts` | Emits bytecode per function (`Int32Array`), a constant pool, a span per instruction, local-variable ranges for the debugger, and the maximum operand-stack depth. With `debug: true` it adds a `LINE` instruction at every statement start. |
 | `src/values.ts` | Value representation: `null`, `boolean`, `number`, `string` are JavaScript primitives; `RList`, `RMap` and `RClosure` are classes. Formatting, equality, type names. |
 | `src/memory.ts` | The deterministic size model and the reachability walk. |
+| `src/costs.ts` | The weighted cost model: the extra fuel for work that grows with the data. |
+| `src/rng.ts` | xoshiro128\*\* seeded by splitmix32, for `rand`. |
+| `src/errors.ts` | Runtime error messages shared by both engines, so the differential tests can compare them. |
 | `src/builtins.ts` | Pure built-in functions with a cost function that is evaluated before the call. |
 | `src/host.ts` | Capability definitions and the conversion of values between the script and the host. |
 | `src/vm.ts` | The interpreter loop, fuel, frames, errors with stack traces, and the debugger (breakpoints, step, inspect). |
 | `src/treewalk.ts` | A tree-walking interpreter of the same resolved AST: the measured baseline and the differential oracle. |
 | `src/disasm.ts` | Bytecode listing for the playground and for tests. |
-| `src/index.ts` | Public API: `compile`, `VM`, `TreeWalker`, `formatDiagnostic`, types. |
+| `src/index.ts` | Public API: `compile`, `analyze`, `VM`, `TreeWalker`, `formatDiagnostic`, `formatRuntimeError`, `disassemble`, types. |
+
+Outside the library:
+
+| Path | Role |
+|---|---|
+| `playground/app.ts`, `index.html`, `style.css` | The browser workbench. It runs the VM in the page, at most 250,000 units of fuel per animation frame. |
+| `playground/server.ts` | Static server for `dist/` on 127.0.0.1 only: Host check, GET and HEAD only, no dotfiles or traversal, strict Content-Security-Policy. |
+| `experiments/` | Experiments A to G and `run-all.ts`, which writes `results/results.json`, `docs/RESULTS.md` and `docs/charts/`. |
+| `tests/support/generator.ts` | Seeded random program generator with a hostility setting, used by the fuzz, differential and exactness checks. |
+| `scripts/build.ts`, `scripts/release.ts` | Build `dist/` (library as JavaScript, playground site with fonts and licences); write release archives with checksums. |
 
 ## Key decisions
 
@@ -48,7 +62,12 @@ flowchart LR
    fuel covers its whole cost (base cost plus work-dependent cost: string length, list size, memory walk).
    If not, the VM stops *before* the instruction with status `out_of_fuel`; adding fuel and calling `run()`
    resumes exactly there. Fuel used therefore never exceeds the budget, and running in slices gives the
-   same result as one run.
+   same result as one run. Two refinements keep this exact and cheap: a paused instruction records how
+   much fuel it lacked, so a resume with less returns at once instead of redoing its checks (D-014); and
+   fuel charged inside a built-in, a memory reservation or a host call stays charged if the instruction
+   then fails, so the fuel reported for an error is exactly the budget that reproduces it (D-015).
+   The weighted cost model (`src/costs.ts`) prices work that grows with the data; the flat model charges
+   one unit per instruction.
 3. **Memory is a model, accounted deterministically.** Each list, map, closure and string created at run
    time has a fixed size in the model. Allocations add to `allocSince`. Only when `live + allocSince`
    would pass the limit does the VM walk everything reachable from the stack and globals (iteratively,
@@ -73,9 +92,9 @@ flowchart LR
 8. **The debugger costs nothing when unused.** Debug builds add `LINE` instructions at statement starts;
    `LINE` costs zero fuel, so a debug build uses the same fuel and gives the same output as a release
    build. Breakpoints, step into/over/out and pausing all happen at `LINE`.
-9. **Opcode dispatch uses literal `case` labels** (`case 7: // ADD`). V8 compiled them about 17% faster than
-   `case Op.ADD:` in a micro-benchmark here (docs/DECISIONS.md, D-003). A unit test checks every label
-   against the opcode table.
+9. **Opcode dispatch uses literal `case` labels** (`case 7: // ADD`). In a micro-benchmark here they ran
+   about 14% faster by median than `case Op.ADD:` (355 against 312 million operations per second;
+   docs/DECISIONS.md, D-003). A unit test checks every label against the opcode table.
 
 ## Data flow of one run
 

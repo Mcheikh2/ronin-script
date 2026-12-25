@@ -13,8 +13,12 @@ import { type Results, writeReport } from "./report.ts";
  * Runs every experiment and writes results/results.json, docs/RESULTS.md and docs/charts/*.svg.
  *
  *   npm run experiments                    the published configuration (about a minute and a half here)
- *   npm run experiments -- --quick         smaller samples, for a smoke test; the report says so
+ *   npm run experiments -- --quick         smaller samples, for a smoke test: writes results/quick/
+ *                                          (git-ignored) and leaves the published results alone
  *   npm run experiments -- --report-only   rewrite docs/RESULTS.md and the charts from results/results.json
+ *
+ * The exit code is 1 if any invariant was violated (fuel, memory, host exceptions, engine agreement,
+ * determinism), in either mode.
  */
 const quick = process.argv.includes("--quick");
 const root = new URL("../", import.meta.url);
@@ -77,12 +81,16 @@ const results: Results = {
   fuelTime,
   determinism,
 };
-mkdirSync(new URL("results/", root), { recursive: true });
-writeFileSync(new URL("results/results.json", root), `${JSON.stringify(results, null, 2)}\n`);
-writeReport(results, new URL("docs/", root));
+// A quick run never replaces the published results.
+const resultsDir = new URL(quick ? "results/quick/" : "results/", root);
+const reportDir = quick ? resultsDir : new URL("docs/", root);
+mkdirSync(resultsDir, { recursive: true });
+writeFileSync(new URL("results.json", resultsDir), `${JSON.stringify(results, null, 2)}\n`);
+writeReport(results, reportDir);
 const bad = exactness.violationCount + fuzz.hostExceptions + fuzz.internalErrors + fuzz.overBudget + fuzz.overMemory
   + (differential.compared - differential.agreed) + determinism.processes.filter((p) => !p.matches).length
   + (determinism.sliced.programs - determinism.sliced.equal);
-log(`\nWrote results/results.json, docs/RESULTS.md and docs/charts/ (commit ${commit}${dirty ? " plus uncommitted changes" : ""}).`);
+const written = quick ? "results/quick/ (results.json, RESULTS.md, charts/)" : "results/results.json, docs/RESULTS.md and docs/charts/";
+log(`\nWrote ${written} (commit ${commit}${dirty ? " plus uncommitted changes" : ""}).`);
 log(bad === 0 ? "Every invariant held." : `${bad} invariant violations: see docs/RESULTS.md.`);
 process.exitCode = bad === 0 ? 0 : 1;

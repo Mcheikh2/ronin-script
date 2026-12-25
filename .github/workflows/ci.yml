@@ -1,0 +1,38 @@
+# Continuous integration for Ronin Script.
+#
+# NOTE: this workflow has NOT been run. It was written alongside the project, which has only been built
+# and tested on one Windows 11 machine with Node 24.21.0 (see tests/last-run.txt and docs/RESULTS.md).
+# The first run on GitHub may need adjustments.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ["22.18", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # A smaller run of every experiment; it checks the invariants (exit code 1 on any violation)
+      # and does not overwrite docs/RESULTS.md.
+      - run: node experiments/run-all.ts --quick
